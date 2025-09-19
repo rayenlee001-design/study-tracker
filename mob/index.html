@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#0ea5e9">
+    <link rel="manifest" href="manifest.json">
+
+    <title>Pravej Ahmad's Digital Study Tracker</title>
+    
+    <!-- Tailwind CSS for modern, responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js for analytics and reports -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Lucide Icons for a clean, modern icon set -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- jsPDF and html2canvas for PDF reports -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <!-- Google Fonts for a professional look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700&display=swap" rel="stylesheet">
+
+    <style>
+        /* MODIFICATION: New Color Theme Variables */
+        :root {
+            --background-light: #f0f9ff; /* sky-50 */
+            --background-dark: #0c1425;
+            --card-light: #ffffff;
+            --card-dark: #1e293b;
+            --text-light: #020617;
+            --text-dark: #f1f5f9;
+            --text-muted-light: #475569;
+            --text-muted-dark: #94a3b8;
+            --primary: #0ea5e9; /* sky-500 */
+            --primary-hover: #0284c7; /* sky-600 */
+            --accent: #8b5cf6; /* violet-500 */
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            /* MODIFICATION: Custom theme variables with fallbacks */
+            --main-bg-start-light: #cffafe;
+            --main-bg-end-light: #e0e7ff;
+            --main-bg-start-dark: #164e63;
+            --main-bg-end-dark: #312e81;
+        }
+
+        /* Base styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .app-header-title {
+            font-family: 'Poppins', sans-serif;
+            color: #1e293b; /* slate-800 */
+        }
+        .dark .app-header-title {
+            color: #e2e8f0; /* slate-200 */
+        }
+
+        /* Hide scrollbar for a cleaner look */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Page transition animation */
+        .page { display: none; animation: fadeIn 0.4s ease-in-out; }
+        .page.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+        }
+        
+        /* MODIFICATION: Style for completed tasks to fade out */
+        .task-list-item.completed {
+            transition: opacity 0.5s ease, max-height 0.5s ease, margin 0.5s ease, padding 0.5s ease;
+            opacity: 0;
+            max-height: 0;
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            overflow: hidden;
+        }
+        .task-list-item {
+            transition: opacity 0.5s ease, max-height 0.5s ease, margin 0.5s ease, padding 0.5s ease;
+            max-height: 100px; /* Adjust as needed */
+        }
+
+        .task-note-missed {
+            background-color: #ffedd5 !important; /* orange-100 */
+            border-left: 4px solid #f97316; /* orange-500 */
+        }
+        .dark .task-note-missed {
+            background-color: #3f2715 !important;
+            border-left-color: #fb923c;
+        }
+        .source-badge {
+            font-size: 0.7rem; font-weight: 700; padding: 2px 6px;
+            border-radius: 99px; margin-left: 8px; background-color: var(--primary);
+            color: white; opacity: 0.8;
+        }
+        .source-badge-book { background-color: #8b5cf6; } /* Purple for Book */
+        .source-badge-notes { background-color: #0891b2; } /* Cyan for Notes */
+        
+        #undo-toast {
+            position: fixed; bottom: 20px; left: 50%;
+            transform: translateX(-50%); z-index: 100;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            opacity: 0; pointer-events: none;
+        }
+        #undo-toast.show {
+            opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto;
+        }
+        
+        /* MODIFICATION: Main Background now uses CSS variables for customization */
+        main {
+            background: linear-gradient(135deg, var(--main-bg-start-light) 0%, var(--main-bg-end-light) 100%);
+        }
+        .dark main {
+            background: linear-gradient(135deg, var(--main-bg-start-dark) 0%, var(--main-bg-end-dark) 100%);
+        }
+        
+        .sidebar-collapsed .nav-btn span, .sidebar-collapsed .app-header-title, .sidebar-collapsed #creator-credit span {
+            display: none;
+        }
+        .sidebar-collapsed .nav-btn, .sidebar-collapsed #sidebar-toggle-btn {
+            justify-content: center;
+        }
+
+        /* MODIFICATION: Micro-interaction animations */
+        button, .nav-btn, .chapter-item, .task-action-btn {
+            transition: transform 0.1s ease-in-out, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        button:active, .nav-btn:active, .chapter-item:active, .task-action-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* MODIFICATION: Styles for Mobile Sidebar */
+        #mobile-sidebar-backdrop {
+            transition: opacity 0.3s ease-in-out;
+        }
+        #sidebar {
+            transition: transform 0.3s ease-in-out, width 0.3s ease-in-out;
+        }
+        @media (max-width: 767px) {
+            #sidebar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                height: 100%;
+                z-index: 50;
+                transform: translateX(-100%);
+                /* Ensure it has a solid background to stand out */
+                background-color: var(--card-light);
+            }
+            .dark #sidebar {
+                background-color: var(--card-dark);
+            }
+            #sidebar.mobile-active {
+                transform: translateX(0);
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-background-light dark:bg-background-dark text-text-light dark:text-text-dark">
+
+    <!-- MODIFICATION: Mobile sidebar backdrop -->
+    <div id="mobile-sidebar-backdrop" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden"></div>
+    
+    <div class="flex h-screen bg-gray-50 dark:bg-gray-900/50">
+        <!-- MODIFICATION: Sidebar class changed for mobile behavior -->
+        <aside id="sidebar" class="flex flex-col w-64 border-r border-gray-200 dark:border-gray-700 relative">
+            <div class="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 h-16">
+                <h1 class="text-xl font-extrabold app-header-title" data-translate="study_tracker">Study Tracker</h1>
+                 <!-- MODIFICATION: Close button for mobile sidebar -->
+                <button id="mobile-sidebar-close" class="md:hidden p-2">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <nav class="flex-grow p-4 space-y-2">
+                <button data-page="home" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="home" class="w-5 h-5"></i> <span data-translate="home">Home</span></button>
+                <button data-page="subjects" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="book-open" class="w-5 h-5"></i> <span data-translate="subjects">Subjects</span></button>
+                <button data-page="import-export" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="arrow-right-left" class="w-5 h-5"></i> <span data-translate="import_export">Import/Export</span></button>
+                <button data-page="activity" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="activity" class="w-5 h-5"></i> <span data-translate="activity">Activity</span></button>
+                <button data-page="calendar" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="calendar" class="w-5 h-5"></i> <span data-translate="calendar">Calendar</span></button>
+                <button data-page="analytics" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="bar-chart-3" class="w-5 h-5"></i> <span data-translate="analytics">Analytics</span></button>
+                <button data-page="report" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="clipboard-list" class="w-5 h-5"></i> <span data-translate="report">Report</span></button>
+                <button data-page="settings" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="settings" class="w-5 h-5"></i> <span data-translate="settings">Settings</span></button>
+            </nav>
+            <div class="p-4 border-t border-gray-200 dark:border-gray-700 space-y-2">
+                <button id="theme-toggle-btn" class="w-full flex items-center justify-center gap-3 p-3 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700">
+                    <i data-lucide="sun" id="theme-icon-sun"></i>
+                    <i data-lucide="moon" id="theme-icon-moon"></i>
+                </button>
+                <!-- MODIFICATION: This button now only shows on desktop -->
+                <button id="sidebar-toggle-btn" class="w-full hidden md:flex items-center justify-center gap-3 p-3 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700">
+                    <i data-lucide="chevrons-left" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="creator-credit" class="p-4 text-center text-xs text-text-muted-light dark:text-text-muted-dark">
+                <span>Created by Pravejahmad@2025</span>
+            </div>
+        </aside>
+
+        <div class="flex-1 flex flex-col h-screen max-h-screen">
+             <!-- MODIFICATION: Mobile header updated with menu button and creator credit -->
+            <header class="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 sticky top-0 bg-card-light/80 dark:bg-card-dark/80 backdrop-blur-sm z-10">
+                <button id="mobile-menu-btn" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 md:hidden">
+                    <i data-lucide="menu"></i>
+                </button>
+                <div class="text-center flex-grow">
+                    <h1 class="text-lg font-extrabold app-header-title">Study Tracker</h1>
+                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark -mt-1">By Pravej Ahmad</p>
+                </div>
+                <button id="theme-toggle-btn-mobile" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"><i data-lucide="sun" id="theme-icon-sun-mobile"></i><i data-lucide="moon" id="theme-icon-moon-mobile"></i></button>
+            </header>
+
+            <!-- MODIFICATION: pb-4 for main content to avoid overlap -->
+            <main class="flex-grow overflow-y-auto p-4 md:p-8 pb-4 no-scrollbar">
+                <div id="page-home" class="page active">
+                     <h2 id="welcome-heading" class="text-3xl font-bold text-text-light dark:text-text-dark mb-2">Welcome, Pravej Ahmad!</h2>
+                     <p class="text-text-muted-light dark:text-text-muted-dark mb-6" data-translate="welcome_subtitle">Here's your plan for today. Let's get it done!</p>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 space-y-6">
+                            <div id="todays-plan-container" class="bg-sky-50 dark:bg-sky-900/30 border-2 border-primary/20 p-4 rounded-xl shadow-sm min-h-[180px]">
+                                <!-- Content will be injected by JS -->
+                            </div>
+                            <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm">
+                                <h2 class="text-lg font-bold mb-3" data-translate="tomorrows_topics">Tomorrow's Topics</h2>
+                                <div id="tomorrows-plan-container" class="space-y-2 text-sm text-text-muted-light dark:text-text-muted-dark"></div>
+                            </div>
+                             <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm">
+                                <h2 class="text-lg font-bold mb-3" data-translate="yesterdays_completed">Yesterday's Completed Chapters</h2>
+                                <div id="yesterdays-completed-container" class="space-y-2 text-sm text-text-muted-light dark:text-text-muted-dark"></div>
+                            </div>
+                            <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm">
+                                <h2 class="text-lg font-bold mb-3 text-red-600 dark:text-red-400" data-translate="missed_chapters">Missed Chapters</h2>
+                                <div id="missed-chapters-list" class="space-y-2 text-sm text-text-muted-light dark:text-text-muted-dark"></div>
+                            </div>
+                            <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm">
+                                <h2 class="text-lg font-bold mb-3" data-translate="postponed_chapters">Postponed Chapters</h2>
+                                <div id="postponed-chapters-list" class="space-y-2 text-sm text-text-muted-light dark:text-text-muted-dark"></div>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm"><h2 class="text-lg font-bold mb-3" data-translate="upcoming_revisions">Upcoming Revisions</h2><div id="revisions-container" class="space-y-2 text-sm text-text-muted-light dark:text-text-muted-dark"></div></div>
+                                <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm"><h2 class="text-lg font-bold mb-3" data-translate="achievements">Achievements</h2><div id="badges-container" class="flex flex-wrap gap-3 text-sm text-text-muted-light dark:text-text-muted-dark"></div></div>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-1 space-y-4">
+                            <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm">
+                                <h2 class="text-lg font-bold text-center mb-2" data-translate="target_countdown">Target Countdown</h2>
+                                <div class="text-center p-3 bg-sky-50 dark:bg-sky-900/50 rounded-lg">
+                                    <p class="text-sm text-text-muted-light dark:text-text-muted-dark" data-translate="days_remaining">Days Remaining</p>
+                                    <div id="countdown-display" class="text-5xl font-bold text-primary">--</div>
+                                </div>
+                            </div>
+                             <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm">
+                                <h2 class="text-lg font-bold text-center" data-translate="overall_progress">Overall Progress</h2>
+                                <div class="flex flex-col items-center gap-4 mt-2">
+                                    <div class="relative w-40 h-40"><canvas id="overall-progress-chart"></canvas><div id="overall-progress-text" class="absolute inset-0 flex items-center justify-center text-4xl font-bold"></div></div>
+                                    <div class="text-center">
+                                        <p class="text-base text-text-muted-light dark:text-text-muted-dark"><span data-translate="chapters_completed">Chapters Completed</span>: <span id="chapters-completed-count" class="font-semibold text-text-light dark:text-text-dark">0 / 0</span></p>
+                                        <div id="deadline-status" class="mt-2 text-sm text-text-muted-light dark:text-text-muted-dark"></div>
+                                    </div>
+                                </div>
+                             </div>
+                            <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm">
+                                <h2 class="text-lg font-bold text-center mb-3" data-translate="subject_wise_progress_dashboard">Subject-wise Progress</h2>
+                                <div id="subject-progress-dashboard-container" class="space-y-3"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="page-subjects" class="page">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-bold" data-translate="subjects_chapters">Subjects & Chapters</h2>
+                        <input id="search-input" type="text" data-translate-placeholder="search_chapters" placeholder="Search chapters..." class="w-full md:w-1/3 px-3 py-1.5 text-sm bg-card-light dark:bg-card-dark border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-primary focus:outline-none">
+                    </div>
+                    <div id="subjects-list-container" class="space-y-3"></div>
+                </div>
+
+                <div id="page-import-export" class="page">
+                    <h2 class="text-2xl font-bold mb-4" data-translate="import_export_data">Import & Export Data</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="md:col-span-2 p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm">
+                            <h3 class="font-semibold mb-3 text-lg" data-translate="chapters_data_management">Chapters Data Management</h3>
+                            <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-4" data-translate="import_export_chapters_desc">Import or export chapter lists for specific sources (Notes or Book) in JSON format. This is useful for quickly adding a large number of chapters.</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="p-4 rounded-lg bg-cyan-50 dark:bg-cyan-900/30 border border-cyan-200 dark:border-cyan-800">
+                                    <div class="flex items-center gap-3 mb-2">
+                                        <i data-lucide="notebook-tabs" class="w-6 h-6 text-cyan-700 dark:text-cyan-300"></i>
+                                        <h4 class="font-bold text-cyan-800 dark:text-cyan-200" data-translate="notes_chapters">Notes Chapters</h4>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button id="import-all-notes-btn" class="flex-1 flex items-center justify-center gap-2 p-2 text-sm font-semibold text-cyan-700 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-900/50 rounded-lg hover:bg-cyan-200 dark:hover:bg-cyan-900"><i data-lucide="upload" class="w-4 h-4"></i><span data-translate="import">Import</span></button>
+                                        <button id="export-all-notes-btn" class="flex-1 flex items-center justify-center gap-2 p-2 text-sm font-semibold text-cyan-700 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-900/50 rounded-lg hover:bg-cyan-200 dark:hover:bg-cyan-900"><i data-lucide="download" class="w-4 h-4"></i><span data-translate="export">Export</span></button>
+                                    </div>
+                                </div>
+                                <div class="p-4 rounded-lg bg-violet-50 dark:bg-violet-900/30 border border-violet-200 dark:border-violet-800">
+                                    <div class="flex items-center gap-3 mb-2">
+                                        <i data-lucide="book" class="w-6 h-6 text-violet-700 dark:text-violet-300"></i>
+                                        <h4 class="font-bold text-violet-800 dark:text-violet-200" data-translate="book_chapters">Book Chapters</h4>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button id="import-all-books-btn" class="flex-1 flex items-center justify-center gap-2 p-2 text-sm font-semibold text-violet-600 dark:text-violet-300 bg-violet-100 dark:bg-violet-900/50 rounded-lg hover:bg-violet-200 dark:hover:bg-violet-900"><i data-lucide="upload" class="w-4 h-4"></i><span data-translate="import">Import</span></button>
+                                        <button id="export-all-books-btn" class="flex-1 flex items-center justify-center gap-2 p-2 text-sm font-semibold text-violet-600 dark:text-violet-300 bg-violet-100 dark:bg-violet-900/50 rounded-lg hover:bg-violet-200 dark:hover:bg-violet-900"><i data-lucide="download" class="w-4 h-4"></i><span data-translate="export">Export</span></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm">
+                            <h3 class="font-semibold mb-3 text-lg" data-translate="full_app_backup">Full Application Backup</h3>
+                            <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-4" data-translate="full_app_backup_desc">Export all your data, including subjects, chapters, progress, settings, and activity log, into a single JSON file. Keep this file in a safe place as a backup.</p>
+                            <button id="export-full-data-btn" class="w-full flex items-center justify-center gap-2 p-3 text-sm font-medium rounded-lg bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 hover:bg-green-200 dark:hover:bg-green-900">
+                                <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                                <span data-translate="export_data">Export All Data (Backup)</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                 <div id="page-activity" class="page">
+                    <h2 class="text-2xl font-bold mb-4" data-translate="your_activity">Your Activity</h2>
+                    <div id="activity-log-container" class="space-y-4"></div>
+                </div>
+
+                <div id="page-calendar" class="page">
+                    <h2 class="text-2xl font-bold mb-4" data-translate="study_calendar">Study Calendar</h2>
+                    <div id="calendar-view" class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm"></div>
+                </div>
+                
+                <div id="page-analytics" class="page">
+                    <h2 class="text-2xl font-bold mb-4" data-translate="analytics_reports">Analytics & Reports</h2>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm text-center"><h3 class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark" data-translate="total_chapters_done">Total Chapters Done</h3><p id="metric-total-completed" class="text-3xl font-bold text-primary">0</p></div>
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm text-center"><h3 class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark" data-translate="average_per_day">Average per Day</h3><p id="metric-avg-per-day" class="text-3xl font-bold text-accent">0.0</p></div>
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm text-center"><h3 class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark" data-translate="best_day">Best Day</h3><p id="metric-best-day" class="text-3xl font-bold text-warning">-</p></div>
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm text-center"><h3 class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark" data-translate="top_subject">Top Subject</h3><p id="metric-top-subject" class="text-xl md:text-3xl font-bold text-purple-500">-</p></div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- MODIFICATION: Added relative container with fixed height to solve rendering bug -->
+                        <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm"><h3 class="font-semibold mb-2" data-translate="chapter_status_distribution">Chapter Status Distribution</h3><div class="relative h-80"><canvas id="chapter-status-chart"></canvas></div></div>
+                        <div class="bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm"><h3 class="font-semibold mb-2" data-translate="weekly_productivity">Weekly Productivity (Chapters Done)</h3><div class="relative h-80"><canvas id="weekly-productivity-chart"></canvas></div></div>
+                        <div class="lg:col-span-2 bg-card-light dark:bg-card-dark p-4 rounded-xl shadow-sm"><h3 class="font-semibold mb-2" data-translate="subject_wise_progress">Subject-wise Progress (%)</h3><div class="relative h-80"><canvas id="subject-progress-chart"></canvas></div></div>
+                    </div>
+                </div>
+
+                <div id="page-report" class="page">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-bold" data-translate="study_report">Study Report</h2>
+                        <button id="download-report-btn" class="flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-primary rounded-lg hover:bg-primary-hover shadow transition-all duration-200 ease-in-out transform hover:scale-105 disabled:opacity-50 disabled:cursor-wait">
+                            <i data-lucide="download" class="w-4 h-4"></i> <span data-translate="download_pdf">Download PDF</span>
+                        </button>
+                    </div>
+                    <div id="report-content-container">
+                        <!-- Report content will be injected by JS -->
+                    </div>
+                </div>
+
+                <div id="page-settings" class="page">
+                    <h2 class="text-2xl font-bold mb-4" data-translate="settings">Settings</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm">
+                            <label for="student-name-input" class="font-semibold" data-translate="student_name">Student Name</label>
+                            <input type="text" id="student-name-input" data-translate-placeholder="student_name_placeholder" placeholder="Enter your name..." class="mt-2 w-full p-2 bg-gray-50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-600 rounded-lg">
+                        </div>
+                        
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm">
+                            <label for="language-select" class="font-semibold" data-translate="app_language">Application Language</label>
+                            <select id="language-select" class="mt-2 w-full p-2 bg-gray-50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-600 rounded-lg">
+                                <option value="en">English</option>
+                                <option value="hi">हिंदी (Hindi)</option>
+                            </select>
+                        </div>
+
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm"><label for="deadline-date" class="font-semibold" data-translate="target_deadline">Target Deadline</label><input type="date" id="deadline-date" class="mt-2 w-full p-2 bg-gray-50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-600 rounded-lg"></div>
+                        
+                        <!-- MODIFICATION: New Theme Customization Section -->
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm">
+                            <h3 class="font-semibold mb-3">Theme Customization</h3>
+                            <div class="grid grid-cols-2 gap-4 items-center">
+                                <div>
+                                    <label for="bg-color-start" class="text-sm font-medium">Gradient Start</label>
+                                    <input type="color" id="bg-color-start" class="mt-1 w-full h-10 p-1 border-none rounded-md cursor-pointer">
+                                </div>
+                                <div>
+                                    <label for="bg-color-end" class="text-sm font-medium">Gradient End</label>
+                                    <input type="color" id="bg-color-end" class="mt-1 w-full h-10 p-1 border-none rounded-md cursor-pointer">
+                                </div>
+                            </div>
+                            <button id="reset-theme-btn" class="mt-3 w-full text-sm p-2 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600">Reset to Default</button>
+                        </div>
+                        
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm md:col-span-2"><h3 class="font-semibold mb-3" data-translate="daily_plan_mode">Daily Plan Mode</h3><p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-3" data-translate="daily_plan_subtitle">Choose how you want to generate your daily plan.</p><div class="flex gap-4 mb-4"><label class="flex items-center gap-2"><input type="radio" name="plan-mode" value="auto" class="form-radio text-primary"> <span data-translate="auto_rotation">Automatic Rotation</span></label><label class="flex items-center gap-2"><input type="radio" name="plan-mode" value="weekly" class="form-radio text-primary"> <span data-translate="weekly_cycle">Weekly Cycle</span></label><label class="flex items-center gap-2"><input type="radio" name="plan-mode" value="manual" class="form-radio text-primary"> <span data-translate="manual_today">Manual (Today Only)</span></label></div>
+                        <!-- MODIFICATION: Manual selector now has separate columns for notes and books -->
+                        <div id="manual-subject-selector" class="hidden"><h4 class="font-medium mb-2" data-translate="manual_select_subjects">Select subjects for Today's Plan:</h4><div id="manual-subject-list" class="grid grid-cols-2 gap-4 text-sm"></div></div></div>
+                        
+                        <!-- MODIFICATION: Weekly plan selector now has separate columns for notes and books -->
+                        <div id="weekly-plan-container" class="hidden md:col-span-2 p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm">
+                            <h3 class="font-semibold mb-3" data-translate="weekly_study_plan">Weekly Study Plan</h3>
+                            <div id="weekly-subject-selector" class="grid grid-cols-1 md:grid-cols-7 gap-4"></div>
+                            <button id="save-weekly-plan" class="mt-4 px-4 py-2 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover" data-translate="save_weekly_plan">Save Weekly Plan</button>
+                        </div>
+                        
+                        <div class="p-4 bg-card-light dark:bg-card-dark rounded-xl shadow-sm md:col-span-2"><h3 class="font-semibold mb-3" data-translate="reset_app">Reset Application</h3><button id="reset-app-btn" class="w-full flex items-center justify-center gap-2 p-3 text-sm font-medium rounded-lg bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-900"><i data-lucide="trash-2" class="w-4 h-4"></i> <span data-translate="reset_all_data">Reset All Data</span></button></div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- MODIFICATION: Bottom navigation bar is REMOVED -->
+            <!-- <nav class="md:hidden ..."> ... </nav> -->
+        </div>
+    </div>
+    
+    <input type="file" id="import-all-chapters-input" class="hidden" accept=".json">
+
+    <div id="add-chapter-modal" class="fixed inset-0 z-50 items-center justify-center p-4 modal-backdrop hidden"><div class="bg-card-light dark:bg-card-dark w-full max-w-md rounded-2xl shadow-xl p-6 relative"><button id="close-add-chapter-modal" class="absolute top-4 right-4 text-text-muted-light dark:text-text-muted-dark"><i data-lucide="x"></i></button><h2 class="text-xl font-bold mb-4" data-translate="add_new_chapter">Add New Chapter</h2><form id="add-chapter-form" class="space-y-4"><input type="hidden" id="add-chapter-subject-id"><input type="hidden" id="add-chapter-source-type"><div><label for="new-chapter-name" class="block text-sm font-medium mb-1" data-translate="chapter_name">Chapter Name</label><input type="text" id="new-chapter-name" class="w-full p-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg" required></div><button type="submit" class="w-full p-3 font-semibold rounded-lg bg-primary text-white hover:bg-primary-hover" data-translate="add_chapter">Add Chapter</button></form></div></div>
+    <div id="confirmation-modal" class="fixed inset-0 z-50 items-center justify-center p-4 modal-backdrop hidden"><div class="bg-card-light dark:bg-card-dark w-full max-w-sm rounded-2xl shadow-xl p-6 text-center"><h2 id="confirmation-title" class="text-xl font-bold mb-2" data-translate="are_you_sure">Are you sure?</h2><p id="confirmation-message" class="text-text-muted-light dark:text-text-muted-dark mb-6" data-translate="action_cannot_be_undone">This action cannot be undone.</p><div class="flex justify-center gap-4"><button id="confirm-cancel" class="flex-1 p-3 font-semibold rounded-lg bg-gray-200 dark:bg-gray-700" data-translate="cancel">Cancel</button><button id="confirm-action" class="flex-1 p-3 font-semibold rounded-lg text-white bg-danger" data-translate="confirm">Confirm</button></div></div></div>
+    <div id="chapter-modal" class="fixed inset-0 z-50 items-center justify-center p-4 modal-backdrop hidden"><div class="bg-card-light dark:bg-card-dark w-full max-w-md rounded-2xl shadow-xl p-6 relative"><button id="close-chapter-modal" class="absolute top-4 right-4 text-text-muted-light dark:text-text-muted-dark"><i data-lucide="x"></i></button><h2 id="chapter-modal-title" class="text-xl font-bold mb-4" data-translate="chapter_details">Chapter Details</h2><div class="space-y-4"><div><label class="block text-sm font-medium mb-1" data-translate="status">Status</label><select id="chapter-status-select" class="w-full p-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg"><option value="Not Started" data-translate="not_started">Not Started</option><option value="In Progress" data-translate="in_progress">In Progress</option><option value="Completed" data-translate="completed">Completed</option></select></div><button id="save-chapter-details-btn" class="w-full p-3 font-semibold rounded-lg bg-primary text-white hover:bg-primary-hover mt-4" data-translate="save_changes">Save Changes</button><button id="delete-chapter-details-btn" class="w-full p-3 font-semibold rounded-lg bg-red-100 text-red-600 dark:bg-red-900/50 dark:text-red-300 mt-2" data-translate="delete_chapter">Delete Chapter</button></div></div></div>
+    <div id="badge-modal" class="fixed inset-0 z-50 items-center justify-center p-4 modal-backdrop hidden"><div class="bg-card-light dark:bg-card-dark w-full max-w-sm rounded-2xl shadow-xl p-8 text-center relative overflow-hidden"><button id="close-badge-modal-x" class="absolute top-4 right-4 text-text-muted-light dark:hover:text-text-light dark:text-text-dark z-10"><i data-lucide="x" class="w-6 h-6"></i></button><div class="absolute top-0 left-0 w-full h-full opacity-10 dark:opacity-20" style="background-image: radial-gradient(circle, var(--primary) 0%, transparent 70%);"></div><i data-lucide="award" class="w-16 h-16 text-amber-400 mx-auto mb-4 drop-shadow-lg"></i><h2 class="text-2xl font-bold mb-2" data-translate="achievement_unlocked">Achievement Unlocked!</h2><p id="badge-name" class="text-lg font-semibold text-primary dark:text-blue-300 mb-4"></p><p id="badge-description" class="text-text-muted-light dark:text-text-muted-dark mb-6"></p><button id="close-badge-modal" class="w-full p-3 font-semibold rounded-lg bg-primary text-white hover:bg-primary-hover" data-translate="awesome">Awesome!</button></div></div>
+    
+    <div id="undo-toast" class="p-3 rounded-lg shadow-lg bg-gray-800 text-white dark:bg-gray-200 dark:text-black flex items-center gap-4">
+        <span id="undo-message"></span>
+        <button id="undo-btn" class="font-bold" data-translate="undo">Undo</button>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // MODIFICATION: Register Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js')
+                .then(function(registration) {
+                    console.log('Service Worker registered with scope:', registration.scope);
+                })
+                .catch(function(error) {
+                    console.log('Service Worker registration failed:', error);
+                });
+        }
+
+        const DB_KEY = 'pravejAhmadStudyTracker';
+        let lastAction = null;
+        let undoTimeout = null;
+        
+        const translations = {
+            en: {
+                "physics": "Physics", "polity": "Polity", "chemistry": "Chemistry", "hindi": "Hindi",
+                "geography": "Geography", "biology": "Biology", "economics": "Economics",
+                "history": "History", "math": "Math", "static-gk": "Static GK",
+                "study_tracker": "Study Tracker", "home": "Home", "subjects": "Subjects", "activity": "Activity",
+                "calendar": "Calendar", "analytics": "Analytics", "report": "Report", "settings": "Settings",
+                "import_export": "Import/Export", "import_export_data": "Import & Export Data",
+                "light_mode": "Light Mode", "dark_mode": "Dark Mode", "collapse": "Collapse", "expand": "Expand",
+                "welcome_pravej": "Welcome", "welcome_subtitle": "Here's your plan for today. Let's get it done!",
+                "todays_plan": "Today's Plan", "tomorrows_topics": "Tomorrow's Topics", "upcoming_revisions": "Upcoming Revisions",
+                "achievements": "Achievements", "target_countdown": "Target Countdown", "days_remaining": "Days Remaining",
+                "overall_progress": "Overall Progress", "chapters_completed": "Chapters Completed",
+                "set_date": "Set Date", "deadline_passed": "Deadline passed!", "all_chapters_completed": "All chapters completed!",
+                "add_chapters_prompt": "Add chapters to track your progress.",
+                "complete_per_day": "Complete {rate} chapters per day.",
+                "deadline_prompt": "Set your target deadline in Settings.",
+                "no_upcoming_revisions": "No upcoming revisions.", "keep_studying_prompt": "Keep studying to earn badges!",
+                "today": "Today", "tomorrow": "Tomorrow", "congratulations": "Congratulations!", 
+                "all_tasks_completed": "All tasks for today are completed.", "revision_task": "{chapterName} (Revision)", 
+                "postpone_tomorrow": "Postpone", "skip_chapter": "Skip",
+                "postponed_chapters": "Postponed Chapters", "no_postponed_chapters": "No chapters have been postponed.",
+                "subject_wise_progress_dashboard": "Subject-wise Progress", "subjects_chapters": "Subjects & Chapters", 
+                "search_chapters": "Search chapters...", "chapters_done_of": "{completed} / {total} chapters done",
+                "no_chapters_added": "No chapters added yet.", "add_chapter": "Add Chapter", "your_activity": "Your Activity", 
+                "no_activity_yet": "No Activity Yet", "start_studying_prompt": "Start studying and your progress will appear here.",
+                "study_calendar": "Study Calendar", "analytics_reports": "Analytics & Reports", 
+                "total_chapters_done": "Total Chapters Done", "average_per_day": "Average per Day", "best_day": "Best Day", 
+                "top_subject": "Top Subject", "chapter_status_distribution": "Chapter Status Distribution", 
+                "weekly_productivity": "Weekly Productivity (Chapters Done)", "subject_wise_progress": "Subject-wise Progress (%)",
+                "completed_chapters_chart": "Completed Chapters", "app_language": "Application Language", "student_name": "Student Name",
+                "target_deadline": "Target Deadline", "data_management": "Data Management", "import_data": "Import Data", 
+                "export_data": "Export All Data (Backup)", "daily_plan_mode": "Daily Plan Mode", 
+                "daily_plan_subtitle": "Choose how you want to generate your daily plan.",
+                "auto_rotation": "Automatic Rotation", "weekly_cycle": "Weekly Cycle", "manual_today": "Manual (Today Only)",
+                "manual_select_subjects": "Select subjects for Today's Plan:", "weekly_study_plan": "Weekly Study Plan", 
+                "save_weekly_plan": "Save Weekly Plan", "reset_app": "Reset Application", "reset_all_data": "Reset All Data",
+                "add_new_chapter": "Add New Chapter", "chapter_name": "Chapter Name", "are_you_sure": "Are you sure?",
+                "action_cannot_be_undone": "This action cannot be undone.", "cancel": "Cancel", "confirm": "Confirm",
+                "chapter_details": "Chapter Details", "status": "Status", "save_changes": "Save Changes",
+                "delete_chapter": "Delete Chapter", "achievement_unlocked": "Achievement Unlocked!", "awesome": "Awesome!",
+                "not_started": "Not Started", "in_progress": "In Progress", "completed": "Completed",
+                "missed_chapters": "Missed Chapters", "no_missed_chapters": "No chapters have been missed.",
+                "yesterdays_completed": "Yesterday's Completed Chapters", "no_chapters_yesterday": "No chapters were completed yesterday.",
+                "notes_chapters": "Notes Chapters", "book_chapters": "Book Chapters",
+                "chapter_completed_msg": "Chapter marked complete.", "undo": "Undo",
+                "import": "Import", "export": "Export", "chapters_data_management": "Chapters Data Management",
+                "import_export_chapters_desc": "Import or export chapter lists for specific sources (Notes or Book) in JSON format. This is useful for quickly adding a large number of chapters.",
+                "full_app_backup": "Full Application Backup",
+                "full_app_backup_desc": "Export all your data, including subjects, chapters, progress, settings, and activity log, into a single JSON file. Keep this file in a safe place as a backup.",
+                "study_report": "Study Report", "download_pdf": "Download PDF", "overall_summary": "Overall Summary", 
+                "total_subjects": "Total Subjects", "total_chapters": "Total Chapters", "progress": "Progress",
+                "subject_breakdown": "Subject Breakdown", "completed_on": "Completed On", "no_activity_log_report": "No activity logged yet.",
+                "recent_activity": "Recent Activity", "student_name_placeholder": "Enter your name...",
+                "source_notes": "Notes", "source_book": "Book"
+            },
+            hi: {
+                "physics": "भौतिकी", "polity": "राजनीति", "chemistry": "रसायन विज्ञान", "hindi": "हिंदी",
+                "geography": "भूगोल", "biology": "जीव विज्ञान", "economics": "अर्थशास्त्र",
+                "history": "इतिहास", "math": "गणित", "static-gk": "स्टेटिक जीके",
+                "study_tracker": "स्टडी ट्रैकर", "home": "होम", "subjects": "विषय", "activity": "गतिविधि",
+                "calendar": "कैलेंडर", "analytics": "एनालिटिक्स", "report": "रिपोर्ट", "settings": "सेटिंग्स",
+                "import_export": "इंपोर्ट/एक्सपोर्ट", "import_export_data": "डेटा इंपोर्ट और एक्सपोर्ट करें",
+                "light_mode": "लाइट मोड", "dark_mode": "डार्क मोड", "collapse": "संक्षिप्त करें", "expand": "विस्तार करें",
+                "welcome_pravej": "आपका स्वागत है", "welcome_subtitle": "आज की आपकी योजना यहाँ है। चलिए इसे पूरा करते हैं!",
+                "todays_plan": "आज की योजना", "tomorrows_topics": "कल के विषय", "upcoming_revisions": "आगामी रिवीजन",
+                "achievements": "उपलब्धियां", "target_countdown": "लक्ष्य उलटी गिनती", "days_remaining": "शेष दिन",
+                "overall_progress": "कुल प्रगति", "chapters_completed": "अध्याय पूरे हुए",
+                "set_date": "तिथि सेट करें", "deadline_passed": "समय सीमा समाप्त हो गई!", "all_chapters_completed": "सभी अध्याय पूरे हो गए!",
+                "add_chapters_prompt": "अपनी प्रगति को ट्रैक करने के लिए अध्याय जोड़ें।",
+                "complete_per_day": "प्रतिदिन {rate} अध्याय पूरे करें।",
+                "deadline_prompt": "सेटिंग्स में अपनी लक्ष्य तिथि निर्धारित करें।",
+                "no_upcoming_revisions": "कोई आगामी रिवीजन नहीं है।", "keep_studying_prompt": "बैज अर्जित करने के लिए अध्ययन करते रहें!",
+                "today": "आज", "tomorrow": "कल", "congratulations": "बधाई हो!", 
+                "all_tasks_completed": "आज के सभी कार्य पूरे हो गए हैं।", "revision_task": "{chapterName} (रिवीजन)", 
+                "postpone_tomorrow": "स्थगित", "skip_chapter": "स्किप",
+                "postponed_chapters": "स्थगित अध्याय", "no_postponed_chapters": "कोई अध्याय स्थगित नहीं किया गया है।",
+                "subject_wise_progress_dashboard": "विषय-वार प्रगति", "subjects_chapters": "विषय और अध्याय", 
+                "search_chapters": "अध्याय खोजें...", "chapters_done_of": "{total} में से {completed} अध्याय पूरे हुए",
+                "no_chapters_added": "अभी तक कोई अध्याय नहीं जोड़ा गया है।", "add_chapter": "अध्याय जोड़ें", 
+                "your_activity": "आपकी गतिविधि", "no_activity_yet": "अभी तक कोई गतिविधि नहीं", 
+                "start_studying_prompt": "अध्ययन शुरू करें और आपकी प्रगति यहां दिखाई देगी।",
+                "study_calendar": "अध्ययन कैलेंडर", "analytics_reports": "एनालिटिक्स और रिपोर्ट", 
+                "total_chapters_done": "कुल अध्याय पूरे हुए", "average_per_day": "प्रति दिन औसत", "best_day": "सबसे अच्छा दिन", 
+                "top_subject": "शीर्ष विषय", "chapter_status_distribution": "अध्याय स्थिति वितरण", 
+                "weekly_productivity": "साप्ताहिक उत्पादकता (अध्याय पूरे हुए)", "subject_wise_progress": "विषय-वार प्रगति (%)",
+                "completed_chapters_chart": "पूर्ण अध्याय", "app_language": "एप्लिकेशन भाषा", "student_name": "छात्र का नाम",
+                "target_deadline": "लक्ष्य की अंतिम तिथि", "data_management": "डेटा प्रबंधन", "import_data": "डेटा आयात करें", 
+                "export_data": "सारा डेटा निर्यात करें (बैकअप)", "daily_plan_mode": "दैनिक योजना मोड", 
+                "daily_plan_subtitle": "चुनें कि आप अपनी दैनिक योजना कैसे बनाना चाहते हैं।",
+                "auto_rotation": "स्वचालित रोटेशन", "weekly_cycle": "साप्ताहिक चक्र", "manual_today": "मैनुअल (केवल आज)",
+                "manual_select_subjects": "आज की योजना के लिए विषय चुनें:", "weekly_study_plan": "साप्ताहिक अध्ययन योजना", 
+                "save_weekly_plan": "साप्ताहिक योजना सहेजें", "reset_app": "एप्लिकेशन रीसेट करें", "reset_all_data": "सारा डेटा रीसेट करें",
+                "add_new_chapter": "नया अध्याय जोड़ें", "chapter_name": "अध्याय का नाम", "are_you_sure": "क्या आप निश्चित हैं?",
+                "action_cannot_be_undone": "यह कार्रवाई पूर्ववत नहीं की जा सकती।", "cancel": "रद्द करें", "confirm": "पुष्टि करें",
+                "chapter_details": "अध्याय विवरण", "status": "स्थिति", "save_changes": "बदलाव सहेजें",
+                "delete_chapter": "अध्याय हटाएं", "achievement_unlocked": "उपलब्धि अनलॉक हुई!", "awesome": "बहुत बढ़िया!",
+                "not_started": "शुरू नहीं हुआ", "in_progress": "प्रगति में है", "completed": "पूरा हो गया",
+                "missed_chapters": "छूटे हुए अध्याय", "no_missed_chapters": "कोई भी अध्याय छूटा नहीं है।",
+                "yesterdays_completed": "कल पूरे हुए अध्याय", "no_chapters_yesterday": "कल कोई अध्याय पूरा नहीं हुआ।",
+                "notes_chapters": "नोट्स चैप्टर्स", "book_chapters": "बुक चैप्टर्स",
+                "chapter_completed_msg": "अध्याय पूरा हुआ।", "undo": "पूर्ववत् करें",
+                "import": "आयात", "export": "निर्यात", "chapters_data_management": "चैप्टर्स डेटा प्रबंधन",
+                "import_export_chapters_desc": "JSON प्रारूप में विशिष्ट स्रोतों (नोट्स या बुक) के लिए अध्याय सूचियों को आयात या निर्यात करें। यह बड़ी संख्या में अध्यायों को जल्दी से जोड़ने के लिए उपयोगी है।",
+                "full_app_backup": "पूर्ण एप्लिकेशन बैकअप",
+                "full_app_backup_desc": "विषय, अध्याय, प्रगति, सेटिंग्स और गतिविधि लॉग सहित अपने सभी डेटा को एक ही JSON फ़ाइल में निर्यात करें। इस फ़ाइल को बैकअप के रूप में सुरक्षित स्थान पर रखें।",
+                "study_report": "स्टडी रिपोर्ट", "download_pdf": "पीडीएफ डाउनलोड करें", "overall_summary": "कुल सारांश",
+                "total_subjects": "कुल विषय", "total_chapters": "कुल अध्याय", "progress": "प्रगति",
+                "subject_breakdown": "विषयवार विश्लेषण", "completed_on": "को पूरा हुआ", "no_activity_log_report": "अभी तक कोई गतिविधि लॉग नहीं की गई है।",
+                "recent_activity": "हाल की गतिविधि", "student_name_placeholder": "अपना नाम दर्ज करें...",
+                "source_notes": "नोट्स", "source_book": "बुक"
+            }
+        };
+
+        const initialState = {
+            subjects: [
+                { id: "physics", name: "Physics", chapters: { notes: [], book: [] } }, { id: "polity", name: "Polity", chapters: { notes: [], book: [] } },
+                { id: "chemistry", name: "Chemistry", chapters: { notes: [], book: [] } }, { id: "hindi", name: "Hindi", chapters: { notes: [], book: [] } },
+                { id: "geography", name: "Geography", chapters: { notes: [], book: [] } }, { id: "biology", name: "Biology", chapters: { notes: [], book: [] } },
+                { id: "economics", name: "Economics", chapters: { notes: [], book: [] } }, { id: "history", name: "History", chapters: { notes: [], book: [] } },
+                { id: "math", name: "Math", chapters: { notes: [], book: [] } }, { id: "static-gk", name: "Static GK", chapters: { notes: [], book: [] } }
+            ],
+            settings: {
+                deadline: '', theme: 'light', planMode: 'auto', manualSubjects: [],
+                weeklyPlan: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
+                language: 'en', studentName: 'Pravej Ahmad',
+                customThemeColors: { start: null, end: null } // MODIFICATION: Added custom theme colors
+            },
+            gamification: { badges: [], completedHistory: [] },
+            activityLog: [], appStartDate: new Date().toISOString().split('T')[0],
+            postponedChapters: [],
+            missedChapters: [],
+            dailyPlan: {},
+            lastCheckedDate: null
+        };
+
+        let data;
+        
+        try {
+            const savedData = localStorage.getItem(DB_KEY);
+            if (savedData) {
+                data = JSON.parse(savedData);
+            } else {
+                data = JSON.parse(JSON.stringify(initialState));
+            }
+        } catch (error) {
+            console.error("Error parsing saved data, resetting to initial state. Your old data might be corrupted.", error);
+            data = JSON.parse(JSON.stringify(initialState));
+        }
+
+        data.settings = {...initialState.settings, ...data.settings};
+        if (!data.postponedChapters) data.postponedChapters = [];
+        if (!data.missedChapters) data.missedChapters = [];
+        if (!data.dailyPlan) data.dailyPlan = {};
+        if (!data.lastCheckedDate) data.lastCheckedDate = new Date().toISOString().split('T')[0];
+        // Data migration for old structure
+        data.subjects.forEach(s => {
+            if (Array.isArray(s.chapters)) {
+                s.chapters = { notes: s.chapters, book: [] };
+            }
+        });
+        if(data.settings.manualSubjects && data.settings.manualSubjects.every(s => typeof s === 'string' && !s.includes(':'))) {
+            data.settings.manualSubjects = data.settings.manualSubjects.map(s => `${s}:notes`);
+        }
+        Object.keys(data.settings.weeklyPlan).forEach(day => {
+            if (data.settings.weeklyPlan[day] && data.settings.weeklyPlan[day].every(s => typeof s === 'string' && !s.includes(':'))) {
+                data.settings.weeklyPlan[day] = data.settings.weeklyPlan[day].map(s => `${s}:notes`);
+            }
+        });
+
+
+        const saveData = () => {
+            try {
+                localStorage.setItem(DB_KEY, JSON.stringify(data));
+            } catch (error) {
+                console.error("Failed to save data to localStorage:", error);
+                alert("Could not save your progress. Your browser's storage might be full or in private mode.");
+            }
+        };
+        
+        const _ = (key, replacements = {}) => {
+            const lang = data.settings.language || 'en';
+            let text = translations[lang][key] || translations['en'][key] || key;
+            for (const placeholder in replacements) {
+                text = text.replace(`{${placeholder}}`, replacements[placeholder]);
+            }
+            return text;
+        };
+
+        const applyTranslations = () => {
+            document.querySelectorAll('[data-translate]').forEach(el => {
+                const key = el.dataset.translate;
+                el.innerText = _(key);
+            });
+            document.querySelectorAll('[data-translate-placeholder]').forEach(el => {
+                el.placeholder = _(el.dataset.translatePlaceholder);
+            });
+            updateAllUI();
+        };
+        
+        const dailyPattern = [
+            ["physics:notes", "polity:notes"], ["chemistry:notes", "hindi:book"], ["geography:notes", "biology:notes"], ["economics:book", "history:book"]
+        ];
+
+        let allCharts = {};
+
+        const pages = document.querySelectorAll('.page');
+        const navBtns = document.querySelectorAll('.nav-btn');
+        const themeToggleBtns = [document.getElementById('theme-toggle-btn'), document.getElementById('theme-toggle-btn-mobile')];
+        const sidebar = document.getElementById('sidebar');
+        const sidebarToggleBtn = document.getElementById('sidebar-toggle-btn');
+        const undoToast = document.getElementById('undo-toast');
+
+        // MODIFICATION: Mobile sidebar elements
+        const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+        const mobileSidebarBackdrop = document.getElementById('mobile-sidebar-backdrop');
+        const mobileSidebarCloseBtn = document.getElementById('mobile-sidebar-close');
+
+        const init = () => {
+            handleNewDayLogic();
+            applyTheme(data.settings.theme);
+            applyCustomTheme(); // MODIFICATION: Apply custom theme on init
+            lucide.createIcons();
+            addEventListeners();
+            applyTranslations();
+            navigateTo('home');
+        };
+        
+        // MODIFICATION: Functions to control mobile sidebar
+        const openMobileSidebar = () => {
+            sidebar.classList.add('mobile-active');
+            mobileSidebarBackdrop.classList.remove('hidden');
+        };
+
+        const closeMobileSidebar = () => {
+            sidebar.classList.remove('mobile-active');
+            mobileSidebarBackdrop.classList.add('hidden');
+        };
+
+        const showUndoToast = (message, onUndo) => {
+            clearTimeout(undoTimeout);
+            document.getElementById('undo-message').textContent = message;
+            const undoBtn = document.getElementById('undo-btn');
+            
+            const newUndoBtn = undoBtn.cloneNode(true);
+            newUndoBtn.textContent = _('undo');
+            undoBtn.parentNode.replaceChild(newUndoBtn, undoBtn);
+
+            const undoHandler = () => {
+                onUndo();
+                hideUndoToast();
+            };
+            
+            newUndoBtn.addEventListener('click', undoHandler, { once: true });
+            
+            undoToast.classList.add('show');
+            
+            undoTimeout = setTimeout(() => {
+                hideUndoToast();
+            }, 6000);
+        };
+
+        const hideUndoToast = () => {
+            clearTimeout(undoTimeout);
+            undoToast.classList.remove('show');
+        };
+
+        const handleNewDayLogic = () => {
+            const todayStr = new Date().toISOString().split('T')[0];
+            if (data.lastCheckedDate === todayStr) return;
+
+            const yesterdayStr = new Date(new Date().setDate(new Date().getDate() - 1)).toISOString().split('T')[0];
+            const yesterdayPlanData = data.dailyPlan[yesterdayStr];
+            
+            if (yesterdayPlanData && yesterdayPlanData.tasks) {
+                Object.values(yesterdayPlanData.tasks).forEach(task => {
+                    if (task && task.subjectId && task.chapterId) {
+                        const chapter = getChapterByIds(task.subjectId, task.chapterId, task.sourceType);
+                        if (chapter && chapter.status !== 'Completed') {
+                            if (!data.missedChapters.some(c => c.chapterId === task.chapterId)) {
+                                data.missedChapters.push({ subjectId: task.subjectId, chapterId: task.chapterId, sourceType: task.sourceType, date: yesterdayStr });
+                            }
+                        }
+                    }
+                });
+            }
+            
+            data.lastCheckedDate = todayStr;
+            Object.keys(data.dailyPlan).forEach(date => {
+                if (new Date(todayStr) - new Date(date) > 7 * 24 * 60 * 60 * 1000) {
+                    delete data.dailyPlan[date];
+                }
+            });
+            saveData();
+        };
+
+        const updateAllUI = () => {
+            const activePageId = document.querySelector('.page.active')?.id.replace('page-', '');
+            renderHomePage();
+            if (activePageId === 'subjects') renderSubjectsPage();
+            if (activePageId === 'analytics') renderAnalyticsPage();
+            if (activePageId === 'settings') renderSettingsPage();
+            if (activePageId === 'calendar') renderCalendarPage();
+            if (activePageId === 'activity') renderActivityPage();
+            if (activePageId === 'report') renderReportPage();
+            if (activePageId === 'import-export') renderImportExportPage();
+        };
+        
+        const applyTheme = (theme) => {
+            document.documentElement.classList.remove('light', 'dark');
+            document.documentElement.classList.add(theme);
+            const isDark = theme === 'dark';
+            document.getElementById('theme-icon-sun').style.display = isDark ? 'none' : 'block';
+            document.getElementById('theme-icon-moon').style.display = isDark ? 'block' : 'none';
+            document.getElementById('theme-icon-sun-mobile').style.display = isDark ? 'none' : 'block';
+            document.getElementById('theme-icon-moon-mobile').style.display = isDark ? 'block' : 'none';
+            applyCustomTheme(); // re-apply custom theme if dark/light mode changes
+            if (document.getElementById('page-analytics').classList.contains('active')) {
+                renderAnalyticsPage();
+            }
+        };
+        
+        // MODIFICATION: New function to apply custom background colors
+        const applyCustomTheme = () => {
+            const { start, end } = data.settings.customThemeColors;
+            const root = document.documentElement;
+            const isDark = data.settings.theme === 'dark';
+
+            if (start && end) {
+                root.style.setProperty(isDark ? '--main-bg-start-dark' : '--main-bg-start-light', start);
+                root.style.setProperty(isDark ? '--main-bg-end-dark' : '--main-bg-end-light', end);
+            } else {
+                 root.style.removeProperty('--main-bg-start-light');
+                 root.style.removeProperty('--main-bg-end-light');
+                 root.style.removeProperty('--main-bg-start-dark');
+                 root.style.removeProperty('--main-bg-end-dark');
+            }
+        };
+
+        const toggleTheme = () => {
+            data.settings.theme = (data.settings.theme === 'light') ? 'dark' : 'light';
+            saveData();
+            applyTheme(data.settings.theme);
+        };
+        
+        const toggleSidebar = () => {
+            sidebar.classList.toggle('w-64');
+            sidebar.classList.toggle('w-20');
+            sidebar.classList.toggle('sidebar-collapsed');
+            const icon = sidebarToggleBtn.querySelector('i');
+            if (sidebar.classList.contains('sidebar-collapsed')) {
+                icon.setAttribute('data-lucide', 'chevrons-right');
+            } else {
+                icon.setAttribute('data-lucide', 'chevrons-left');
+            }
+            lucide.createIcons();
+        };
+
+        const updateNavHighlight = (pageId) => {
+            navBtns.forEach(b => {
+                const isActive = b.dataset.page === pageId;
+                b.classList.remove('text-primary', 'bg-sky-100', 'dark:bg-sky-900/50');
+                if (isActive) {
+                    b.classList.add('text-primary', 'bg-sky-100', 'dark:bg-sky-900/50');
+                }
+            });
+        };
+        
+        const navigateTo = (pageId) => {
+            pages.forEach(p => p.classList.remove('active'));
+            const targetPage = document.getElementById(`page-${pageId}`);
+            if (targetPage) {
+                targetPage.classList.add('active');
+            }
+            updateNavHighlight(pageId);
+            
+            if (pageId === 'home') renderHomePage();
+            if (pageId === 'subjects') renderSubjectsPage();
+            if (pageId === 'calendar') renderCalendarPage();
+            if (pageId === 'activity') renderActivityPage();
+            if (pageId === 'settings') renderSettingsPage();
+            if (pageId === 'report') renderReportPage();
+            if (pageId === 'import-export') renderImportExportPage();
+            
+            if (pageId === 'analytics') {
+                requestAnimationFrame(() => renderAnalyticsPage());
+            }
+            // MODIFICATION: Close mobile sidebar on navigation
+            closeMobileSidebar();
+        };
+
+        const getDaysSinceStart = (offset = 0) => Math.floor((new Date() - new Date(data.appStartDate)) / (1000 * 60 * 60 * 24)) + offset;
+        const getSubjectById = (id) => data.subjects.find(s => s.id === id);
+        const getChapterByIds = (subjectId, chapterId, sourceType) => {
+            const subject = getSubjectById(subjectId);
+            if (!subject) return null;
+            if (sourceType && subject.chapters[sourceType]) {
+                return subject.chapters[sourceType].find(c => c.id === chapterId) || null;
+            }
+            return null;
+        };
+
+        const logActivity = (icon, description) => {
+            if (!data.activityLog) data.activityLog = [];
+            data.activityLog.unshift({ timestamp: new Date().toISOString(), icon: icon, description: description });
+            if (data.activityLog.length > 100) data.activityLog.pop();
+            saveData();
+            if (document.getElementById('page-activity').classList.contains('active')) renderActivityPage();
+            if (document.getElementById('page-report').classList.contains('active')) renderReportPage();
+        };
+
+        const renderHomePage = () => {
+            const welcomeHeading = document.getElementById('welcome-heading');
+            if(welcomeHeading) {
+                welcomeHeading.innerHTML = `${_('welcome_pravej')}, <span class="text-primary">${data.settings.studentName || 'Student'}!</span>`;
+            }
+            renderTodaysPlan();
+            renderTomorrowsPlan();
+            renderYesterdaysActivity();
+            renderMissedChapters();
+            renderPostponedChapters();
+            renderOverallProgress();
+            renderUpcomingRevisions();
+            renderBadges();
+            renderSubjectWiseProgressDashboard();
+        };
+        
+        const getSubjectsForDay = (dayOffset = 0) => {
+            const today = new Date();
+            today.setDate(today.getDate() + dayOffset);
+            const dayOfWeek = today.getDay(); 
+
+            if (data.settings.planMode === 'manual' && dayOffset === 0) {
+                return data.settings.manualSubjects || [];
+            } else if (data.settings.planMode === 'weekly') {
+                 return data.settings.weeklyPlan[dayOfWeek] || [];
+            } else { 
+                const dayIndex = getDaysSinceStart(dayOffset) % dailyPattern.length;
+                const autoSubjects = [...dailyPattern[dayIndex]];
+                if (!autoSubjects.some(s => s.startsWith('math'))) autoSubjects.push('math:notes');
+                if (!autoSubjects.some(s => s.startsWith('static-gk'))) autoSubjects.push('static-gk:notes');
+                return autoSubjects;
+            }
+        };
+
+        // MODIFICATION: New function to mark a subject as done for the day
+        const markSubjectAsDoneForToday = (subjectSourcePair) => {
+            const todayStr = new Date().toISOString().split('T')[0];
+            if (!data.dailyPlan[todayStr]) data.dailyPlan[todayStr] = { tasks: {}, completedSubjects: [] };
+            if (!data.dailyPlan[todayStr].completedSubjects) data.dailyPlan[todayStr].completedSubjects = [];
+            
+            if (!data.dailyPlan[todayStr].completedSubjects.includes(subjectSourcePair)) {
+                data.dailyPlan[todayStr].completedSubjects.push(subjectSourcePair);
+            }
+            saveData();
+            renderHomePage();
+        };
+        
+        const postponeChapter = (subjectId, chapterId, sourceType) => {
+            const chapter = getChapterByIds(subjectId, chapterId, sourceType);
+            if (!chapter) return;
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const tomorrowStr = tomorrow.toISOString().split('T')[0];
+            
+            // Add to postponed list
+            data.postponedChapters = data.postponedChapters.filter(p => p.chapterId !== chapterId);
+            data.postponedChapters.push({ subjectId, chapterId, sourceType, date: tomorrowStr });
+            logActivity('skip-forward', `Chapter postponed to tomorrow: "${chapter.name}"`);
+
+            // MODIFICATION: Mark subject as done for today and re-render
+            markSubjectAsDoneForToday(`${subjectId}:${sourceType}`);
+
+            // Invalidate tomorrow's plan so it regenerates with the postponed chapter
+            delete data.dailyPlan[tomorrowStr];
+
+            saveData(); // Save is called in markSubjectAsDoneForToday
+        };
+        
+        // MODIFICATION: Skip logic is updated to only change chapter, not remove subject
+        const skipChapter = (subjectId, chapterId, sourceType) => {
+            const chapter = getChapterByIds(subjectId, chapterId, sourceType);
+            if (!chapter) return;
+
+            const subject = getSubjectById(subjectId);
+            if(!subject) return;
+
+            // Find a new chapter from the same subject/source that is not completed and not the current one
+            const availableChapters = subject.chapters[sourceType].filter(c => c.status !== 'Completed' && c.id !== chapterId);
+            
+            if (availableChapters.length > 0) {
+                const newChapter = availableChapters.find(c => c.status === 'In Progress') || availableChapters[0];
+                const todayStr = new Date().toISOString().split('T')[0];
+                const planKey = `${subjectId}:${sourceType}`;
+
+                // Update the chapter in today's plan
+                if (data.dailyPlan[todayStr] && data.dailyPlan[todayStr].tasks && data.dailyPlan[todayStr].tasks[planKey]) {
+                    data.dailyPlan[todayStr].tasks[planKey].chapterId = newChapter.id;
+                    logActivity('chevrons-right', `Skipped to new chapter: "${newChapter.name}"`);
+                    saveData();
+                    renderHomePage();
+                }
+            } else {
+                 // No other chapters to skip to, so just remove this one for today
+                 logActivity('chevrons-right', `Skipped last chapter for "${chapter.name}", no replacements available.`);
+                 markSubjectAsDoneForToday(`${subjectId}:${sourceType}`);
+            }
+        };
+        
+        // MODIFICATION: Data structure for dailyPlan changed to { tasks: {}, completedSubjects: [] }
+        const getOrGenerateDailyPlan = (dateStr) => {
+            if (data.dailyPlan[dateStr] && data.dailyPlan[dateStr].tasks && Object.keys(data.dailyPlan[dateStr].tasks).length > 0) {
+                 for (const task of Object.values(data.dailyPlan[dateStr].tasks)) {
+                    const chapter = getChapterByIds(task.subjectId, task.chapterId, task.sourceType);
+                    if (!chapter || chapter.status === 'Completed') {
+                        delete data.dailyPlan[dateStr];
+                        break;
+                    }
+                }
+                if(data.dailyPlan[dateStr]) return data.dailyPlan[dateStr];
+            }
+
+            const plan = { tasks: {}, completedSubjects: [] };
+            const chaptersAlreadyUsed = new Set();
+            
+            const postponedForThisDay = data.postponedChapters.filter(p => p.date === dateStr);
+            postponedForThisDay.forEach(p => {
+                const chapter = getChapterByIds(p.subjectId, p.chapterId, p.sourceType);
+                if (chapter && chapter.status !== 'Completed') {
+                    const planKey = `${p.subjectId}:${p.sourceType}`;
+                    if (!plan.tasks[planKey]) {
+                        plan.tasks[planKey] = { subjectId: p.subjectId, chapterId: p.chapterId, sourceType: p.sourceType };
+                        chaptersAlreadyUsed.add(p.chapterId);
+                    }
+                }
+            });
+            data.postponedChapters = data.postponedChapters.filter(p => p.date !== dateStr);
+
+            const dayOffset = Math.ceil((new Date(dateStr) - new Date(new Date().toISOString().split('T')[0])) / (1000 * 60 * 60 * 24));
+            const subjectSourcePairs = getSubjectsForDay(dayOffset);
+            
+            subjectSourcePairs.forEach(pair => {
+                const planKey = pair;
+                if (plan.tasks[planKey]) return;
+
+                const [subjectId, sourceType] = pair.split(':');
+                const subject = getSubjectById(subjectId);
+                if (!subject) return;
+
+                const availableChapters = subject.chapters[sourceType]
+                    .filter(c => c.status !== 'Completed' && !chaptersAlreadyUsed.has(c.id));
+                
+                if (availableChapters.length > 0) {
+                    const chapter = availableChapters.find(c => c.status === 'In Progress') || availableChapters[0];
+                    plan.tasks[planKey] = { subjectId, chapterId: chapter.id, sourceType };
+                    chaptersAlreadyUsed.add(chapter.id);
+                }
+            });
+            
+            data.dailyPlan[dateStr] = plan;
+            saveData();
+            return plan;
+        };
+
+        const renderTodaysPlan = () => {
+            const container = document.getElementById('todays-plan-container');
+            const todayStr = new Date().toISOString().split('T')[0];
+            
+            const dailyPlanData = getOrGenerateDailyPlan(todayStr);
+            const dailyPlanTasks = dailyPlanData.tasks || {};
+            const completedSubjectsToday = dailyPlanData.completedSubjects || [];
+
+            // MODIFICATION: Filter out subjects marked as done for the day
+            const chaptersToStudy = Object.entries(dailyPlanTasks)
+                .filter(([planKey, task]) => !completedSubjectsToday.includes(planKey))
+                .map(([planKey, task]) => {
+                    if (!task) return null;
+                    const subject = getSubjectById(task.subjectId);
+                    const chapter = getChapterByIds(task.subjectId, task.chapterId, task.sourceType);
+                    if (!subject || !chapter || chapter.status === 'Completed') return null;
+                    return { subject, chapter, sourceType: task.sourceType };
+                }).filter(Boolean);
+
+
+            const revisionsForToday = [];
+            data.subjects.forEach(s => {
+                const findRevisions = (chapters, sourceType) => {
+                    chapters.forEach(c => c.revisions?.forEach(r => { 
+                        if(r.status === 'Pending' && r.date === todayStr) {
+                            revisionsForToday.push({ subject: s, chapter: c, revision: r, sourceType }); 
+                        }
+                    }));
+                };
+                findRevisions(s.chapters.notes, 'notes');
+                findRevisions(s.chapters.book, 'book');
+            });
+            
+            let planHtml = `
+            <div class="flex items-center gap-3 pb-3 border-b border-primary/20 mb-4">
+                <i data-lucide="clipboard-list" class="w-6 h-6 text-primary"></i>
+                <h2 class="text-lg font-bold text-primary">${_('todays_plan')} (${new Date().toLocaleDateString(data.settings.language === 'hi' ? 'hi-IN' : 'en-US', { weekday: 'long' })})</h2>
+            </div>`;
+        
+            if (chaptersToStudy.length > 0 || revisionsForToday.length > 0) {
+                planHtml += `<ul class="space-y-3">`;
+                
+                chaptersToStudy.forEach(({ subject, chapter, sourceType }) => {
+                    const uniqueId = `task-${subject.id}-${chapter.id}`;
+                    const subjectSourcePair = `${subject.id}:${sourceType}`;
+                    const sourceBadge = `<span class="source-badge ${sourceType === 'book' ? 'source-badge-book' : 'source-badge-notes'}">${sourceType === 'book' ? _('source_book') : _('source_notes')}</span>`;
+                    planHtml += `
+                    <li class="task-list-item p-3 rounded-lg flex items-center gap-3 bg-card-light dark:bg-card-dark shadow-sm">
+                        <input type="checkbox" id="${uniqueId}" class="task-checkbox h-5 w-5 rounded border-gray-300 text-primary focus:ring-primary flex-shrink-0" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}" data-source-type="${sourceType}" data-subject-source-pair="${subjectSourcePair}">
+                        <label for="${uniqueId}" class="flex-grow cursor-pointer">
+                            <p class="font-semibold text-text-light dark:text-text-dark">${chapter.name}</p>
+                            <p class="text-sm text-sky-600 dark:text-sky-300">${_(subject.id)} ${sourceBadge}</p>
+                        </label>
+                        <div class="flex gap-1">
+                            <button class="task-action-btn postpone-btn p-1.5 rounded hover:bg-yellow-100 dark:hover:bg-yellow-900/50" title="${_('postpone_tomorrow')}" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}" data-source-type="${sourceType}"><i data-lucide="skip-forward" class="w-4 h-4 text-yellow-600 dark:text-yellow-400"></i></button>
+                            <button class="task-action-btn skip-btn p-1.5 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50" title="${_('skip_chapter')}" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}" data-source-type="${sourceType}"><i data-lucide="chevrons-right" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i></button>
+                        </div>
+                    </li>`;
+                });
+                
+                revisionsForToday.forEach(({ subject, chapter, revision, sourceType }) => {
+                    // Revisions are treated as separate and don't affect the main subject plan
+                    const uniqueId = `revision-${subject.id}-${chapter.id}-${revision.date}`;
+                    const sourceBadge = `<span class="source-badge ${sourceType === 'book' ? 'source-badge-book' : 'source-badge-notes'}">${sourceType === 'book' ? _('source_book') : _('source_notes')}</span>`;
+                    planHtml += `
+                    <li class="task-list-item p-3 rounded-lg flex items-center gap-3 bg-amber-50 dark:bg-amber-900/40">
+                        <input type="checkbox" id="${uniqueId}" class="revision-checkbox h-5 w-5 rounded border-gray-300 text-amber-500 focus:ring-amber-500 flex-shrink-0" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}" data-revision-date="${revision.date}" data-source-type="${sourceType}">
+                        <label for="${uniqueId}" class="flex-grow cursor-pointer">
+                            <p class="font-semibold text-text-light dark:text-text-dark">${_('revision_task', {chapterName: chapter.name})}</p>
+                            <p class="text-sm text-amber-600 dark:text-amber-300 flex items-center gap-1.5"><i data-lucide="repeat" class="w-3 h-3"></i> ${_(subject.id)} ${sourceBadge}</p>
+                        </label>
+                    </li>`;
+                });
+
+                planHtml += `</ul>`;
+            } else {
+                planHtml += `<div class="text-center py-8 flex flex-col items-center justify-center text-text-muted-light dark:text-text-muted-dark"><i data-lucide="party-popper" class="w-12 h-12 text-accent mx-auto mb-4"></i><h3 class="text-lg font-bold">${_('congratulations')}</h3><p>${_('all_tasks_completed')}</p></div>`;
+            }
+            container.innerHTML = planHtml;
+            lucide.createIcons();
+        };
+        
+        const renderTomorrowsPlan = () => {
+            const container = document.getElementById('tomorrows-plan-container');
+            const tomorrowStr = new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().split('T')[0];
+            const tomorrowsPlan = getOrGenerateDailyPlan(tomorrowStr).tasks || {};
+            
+            const chaptersForTomorrow = Object.values(tomorrowsPlan).map(task => {
+                const subject = getSubjectById(task.subjectId);
+                const chapter = getChapterByIds(task.subjectId, task.chapterId, task.sourceType);
+                if (!subject || !chapter) return null;
+                return { subject, chapter, sourceType: task.sourceType };
+            }).filter(Boolean);
+        
+            if (chaptersForTomorrow.length === 0) {
+                container.innerHTML = `<p class="text-center text-sm">No topics scheduled for tomorrow.</p>`;
+                return;
+            }
+        
+            container.innerHTML = chaptersForTomorrow.map(({ subject, chapter, sourceType }) => {
+                const sourceBadge = `<span class="source-badge ${sourceType === 'book' ? 'source-badge-book' : 'source-badge-notes'}">${sourceType === 'book' ? _('source_book') : _('source_notes')}</span>`;
+                return `<div class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
+                    <div><p class="font-semibold">${chapter.name}</p><p class="text-xs text-text-muted-light dark:text-text-muted-dark">${_(subject.id)} ${sourceBadge}</p></div>
+                    <i data-lucide="arrow-right-circle" class="w-5 h-5 text-primary"></i></div>`
+            }).join('');
+            lucide.createIcons();
+        };
+
+        const renderYesterdaysActivity = () => {
+            const container = document.getElementById('yesterdays-completed-container');
+            const yesterdayStr = new Date(new Date().setDate(new Date().getDate() - 1)).toISOString().split('T')[0];
+            const completedYesterday = [];
+            data.subjects.forEach(subject => {
+                const findCompleted = (chapters, sourceType) => {
+                    chapters.forEach(chapter => {
+                        if (chapter.dateCompleted === yesterdayStr) {
+                            completedYesterday.push({ subject, chapter, sourceType });
+                        }
+                    });
+                };
+                findCompleted(subject.chapters.notes, 'notes');
+                findCompleted(subject.chapters.book, 'book');
+            });
+
+            if (completedYesterday.length === 0) {
+                container.innerHTML = `<p class="text-center text-sm">${_('no_chapters_yesterday')}</p>`;
+                return;
+            }
+
+            container.innerHTML = completedYesterday.map(({ subject, chapter, sourceType }) => {
+                 const sourceBadge = `<span class="source-badge ${sourceType === 'book' ? 'source-badge-book' : 'source-badge-notes'}">${sourceType === 'book' ? 'B' : 'N'}</span>`;
+                 return `<div class="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-900/50 rounded-lg">
+                    <i data-lucide="check-circle" class="w-5 h-5 text-green-500"></i>
+                    <div><p class="font-semibold">${chapter.name} ${sourceBadge}</p><p class="text-xs text-text-muted-light dark:text-text-muted-dark">${_(subject.id)}</p></div>
+                </div>`;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        const renderMissedChapters = () => {
+            const container = document.getElementById('missed-chapters-list');
+            if (data.missedChapters.length === 0) {
+                container.innerHTML = `<p class="text-center text-sm">${_('no_missed_chapters')}</p>`;
+                return;
+            }
+            container.innerHTML = data.missedChapters.map(item => {
+                const subject = getSubjectById(item.subjectId);
+                const chapter = getChapterByIds(item.subjectId, item.chapterId, item.sourceType);
+                if (!subject || !chapter) return '';
+                const sourceBadge = `<span class="source-badge ${item.sourceType === 'book' ? 'source-badge-book' : 'source-badge-notes'}">${item.sourceType === 'book' ? 'B' : 'N'}</span>`;
+                return `<div class="flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/50 rounded-lg">
+                    <div><p class="font-semibold">${chapter.name} ${sourceBadge}</p><p class="text-xs text-text-muted-light dark:text-text-muted-dark">${_(subject.id)}</p></div>
+                    <i data-lucide="alert-circle" class="w-5 h-5 text-danger"></i></div>`;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        const renderPostponedChapters = () => {
+            const container = document.getElementById('postponed-chapters-list');
+            const todayStr = new Date().toISOString().split('T')[0];
+            const postponed = data.postponedChapters.filter(p => p.date > todayStr);
+
+            if (postponed.length === 0) {
+                container.innerHTML = `<p class="text-center text-sm">${_('no_postponed_chapters')}</p>`;
+                return;
+            }
+
+            container.innerHTML = postponed.map(item => {
+                const subject = getSubjectById(item.subjectId);
+                const chapter = getChapterByIds(item.subjectId, item.chapterId, item.sourceType);
+                if (!subject || !chapter) return '';
+                const sourceBadge = `<span class="source-badge ${item.sourceType === 'book' ? 'source-badge-book' : 'source-badge-notes'}">${item.sourceType === 'book' ? 'B' : 'N'}</span>`;
+                const postponedDate = new Date(item.date);
+                const locale = data.settings.language === 'hi' ? 'hi-IN' : 'en-GB';
+                const dateText = postponedDate.toLocaleDateString(locale, { weekday: 'long', month: 'short', day: 'numeric' });
+                return `<div class="flex items-center justify-between p-3 bg-yellow-50 dark:bg-yellow-900/50 rounded-lg">
+                    <div><p class="font-semibold">${chapter.name} ${sourceBadge}</p><p class="text-xs text-text-muted-light dark:text-text-muted-dark">${_(subject.id)}</p></div>
+                    <div class="text-right text-sm font-semibold text-yellow-600 dark:text-yellow-300">${dateText}</div></div>`;
+            }).join('');
+        };
+
+        const renderOverallProgress = () => {
+            const allChapters = data.subjects.flatMap(s => [...s.chapters.notes, ...s.chapters.book]);
+            const completed = allChapters.filter(c => c.status === 'Completed').length;
+            const total = allChapters.length;
+            const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+            document.getElementById('chapters-completed-count').textContent = `${completed} / ${total}`;
+            document.getElementById('overall-progress-text').textContent = `${percentage}%`;
+            const chartId = 'overall-progress-chart';
+            if (allCharts[chartId]) allCharts[chartId].destroy();
+            allCharts[chartId] = new Chart(document.getElementById(chartId), { type: 'doughnut', data: { datasets: [{ data: [percentage, 100 - percentage], backgroundColor: [getComputedStyle(document.documentElement).getPropertyValue('--primary'), data.settings.theme === 'dark' ? '#374151' : '#e5e7eb'], borderWidth: 0, borderRadius: 5 }] }, options: { responsive: true, cutout: '75%', plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
+            const deadline = data.settings.deadline;
+            const countdownDisplayEl = document.getElementById('countdown-display');
+            const deadlineStatusEl = document.getElementById('deadline-status');
+            if (deadline) {
+                const today = new Date(); today.setHours(0,0,0,0);
+                const deadlineDate = new Date(deadline);
+                const daysRemaining = Math.ceil((deadlineDate - today) / (1000 * 60 * 60 * 24));
+                countdownDisplayEl.textContent = daysRemaining >= 0 ? daysRemaining : '0';
+                const chaptersRemaining = total - completed;
+                if (daysRemaining < 0) { deadlineStatusEl.innerHTML = `<span class="font-semibold text-danger">${_('deadline_passed')}</span>`; } 
+                else if (chaptersRemaining <= 0 && total > 0) { deadlineStatusEl.innerHTML = `<span class="font-semibold text-green-500">${_('all_chapters_completed')}</span>`; } 
+                else if (total === 0) { deadlineStatusEl.innerHTML = _('add_chapters_prompt'); }
+                else { const requiredRate = (chaptersRemaining / (daysRemaining > 0 ? daysRemaining : 1)).toFixed(1); deadlineStatusEl.innerHTML = _('complete_per_day', {rate: `<span class="font-bold text-primary">${requiredRate}</span>`}); }
+            } else {
+                countdownDisplayEl.innerHTML = `<button data-page="settings" class="nav-btn-in-content text-sm font-semibold text-primary dark:text-sky-300">${_('set_date')}</button>`;
+                deadlineStatusEl.innerHTML = _('deadline_prompt');
+            }
+            const setDeadlineBtn = countdownDisplayEl.querySelector('.nav-btn-in-content');
+            if(setDeadlineBtn) { setDeadlineBtn.onclick = () => navigateTo('settings'); }
+        };
+
+        const renderSubjectWiseProgressDashboard = () => {
+            const container = document.getElementById('subject-progress-dashboard-container');
+            if (!container) return;
+            let content = '';
+            data.subjects.forEach(subject => {
+                const allChapters = [...subject.chapters.notes, ...subject.chapters.book];
+                if (allChapters.length > 0) {
+                    const completed = allChapters.filter(c => c.status === 'Completed').length;
+                    const total = allChapters.length;
+                    const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+                    const subjectName = _(subject.id);
+                    content += `<div><div class="flex justify-between items-center mb-1 text-sm"><span class="font-semibold text-text-light dark:text-text-dark">${subjectName}</span><span class="text-text-muted-light dark:text-text-muted-dark">${completed}/${total}</span></div><div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2"><div class="bg-primary h-2 rounded-full" style="width: ${percentage}%"></div></div></div>`;
+                }
+            });
+            if (content === '') {
+                container.innerHTML = `<p class="text-center text-xs text-text-muted-light dark:text-text-muted-dark py-2">${_('add_chapters_prompt')}</p>`;
+            } else {
+                container.innerHTML = content;
+            }
+        };
+
+        const renderUpcomingRevisions = () => {
+            const container = document.getElementById('revisions-container');
+            const today = new Date(); today.setHours(0,0,0,0);
+            const upcoming = [];
+            data.subjects.forEach(s => {
+                const findRevisions = (chapters, sourceType) => {
+                    chapters.forEach(c => c.revisions?.forEach(r => {
+                        if(r.status === 'Pending' && new Date(r.date) >= today) { upcoming.push({ ...r, chapter: c, subject: s, sourceType }); }
+                    }));
+                };
+                findRevisions(s.chapters.notes, 'notes');
+                findRevisions(s.chapters.book, 'book');
+            });
+            upcoming.sort((a,b) => new Date(a.date) - new Date(b.date));
+            if(upcoming.length === 0) { container.innerHTML = `<p class="text-center text-sm text-text-muted-light dark:text-text-muted-dark py-4">${_('no_upcoming_revisions')}</p>`; return; }
+            container.innerHTML = upcoming.slice(0, 5).map(item => {
+                const itemDate = new Date(item.date);
+                const diffDays = Math.ceil((itemDate - today) / (1000 * 60 * 60 * 24));
+                let dateText = '';
+                if (diffDays === 0) { dateText = `<span class="font-bold text-danger">${_('today')}</span>`; }
+                else if (diffDays === 1) { dateText = `<span class="font-semibold text-warning">${_('tomorrow')}</span>`; }
+                else { dateText = `${itemDate.toLocaleDateString(data.settings.language === 'hi' ? 'hi-IN' : 'en-GB', { month: 'short', day: 'numeric' })}`; }
+                const sourceBadge = `<span class="source-badge ${item.sourceType === 'book' ? 'source-badge-book' : 'source-badge-notes'}">${item.sourceType === 'book' ? 'B' : 'N'}</span>`;
+                return `<div class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg"><div><p class="font-semibold">${item.chapter.name} ${sourceBadge}</p><p class="text-xs text-text-muted-light dark:text-text-muted-dark">${_(item.subject.id)}</p></div><div class="text-right text-sm">${dateText}</div></div>`
+            }).join('');
+        };
+
+        const renderBadges = () => {
+            const container = document.getElementById('badges-container');
+            if(!data.gamification.badges || data.gamification.badges.length === 0){ container.innerHTML = `<p class="text-center text-sm text-text-muted-light dark:text-text-muted-dark py-4">${_('keep_studying_prompt')}</p>`; return; }
+            container.innerHTML = data.gamification.badges.map(badgeId => { const badge = BADGES[badgeId]; if (!badge) return ''; return `<div class="flex flex-col items-center text-center p-2" title="${_(badge.description)}"><i data-lucide="${badge.icon}" class="w-8 h-8 ${badge.color} mb-1"></i><span class="text-xs font-medium">${_(badge.name)}</span></div>`; }).join('');
+            lucide.createIcons();
+        };
+        
+        // MODIFICATION: Subjects page layout changed to side-by-side
+        const renderSubjectsPage = () => {
+            const container = document.getElementById('subjects-list-container');
+            const filter = document.getElementById('search-input').value.toLowerCase();
+            container.innerHTML = data.subjects.map(subject => {
+                 const subjectName = _(subject.id);
+                 const allChapters = [...subject.chapters.notes.map(c=>({...c, sourceType: 'notes'})), ...subject.chapters.book.map(c=>({...c, sourceType: 'book'}))];
+                 const filteredChapters = allChapters.filter(c => c.name.toLowerCase().includes(filter));
+                 if (filter && filteredChapters.length === 0 && !subjectName.toLowerCase().includes(filter)) return '';
+                 
+                 const completed = allChapters.filter(c => c.status === 'Completed').length;
+                 const total = allChapters.length;
+                 const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+                 const renderChapterList = (chapters, sourceType) => {
+                     const chaptersToShow = filter ? filteredChapters.filter(c => c.sourceType === sourceType) : chapters;
+                     if (chaptersToShow.length === 0) return `<p class="text-center text-sm py-2 text-text-muted-light dark:text-text-muted-dark">${_('no_chapters_added')}</p>`;
+                     return `<ul class="space-y-2 mt-4 mb-3">${chaptersToShow.map(chapter => `<li data-subject-id="${subject.id}" data-chapter-id="${chapter.id}" data-source-type="${sourceType}" class="chapter-item flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:shadow-md"><span class="font-medium">${chapter.name}</span><span class="text-xs px-2 py-1 rounded-full ${getStatusClass(chapter.status)}">${_(chapter.status.toLowerCase().replace(' ','_'))}</span></li>`).join('')}</ul>`;
+                 };
+                 
+                 return `<details class="group bg-card-light dark:bg-card-dark rounded-xl shadow-sm overflow-hidden"><summary class="flex items-center justify-between p-4 cursor-pointer"><div><h3 class="font-bold text-lg">${subjectName}</h3><p class="text-sm text-text-muted-light dark:text-text-muted-dark">${_('chapters_done_of', {completed, total})}</p></div><div class="flex items-center gap-3"><div class="w-24 bg-gray-200 dark:bg-gray-700 rounded-full h-2.5"><div class="bg-primary h-2.5 rounded-full" style="width: ${percentage}%"></div></div><i data-lucide="chevron-right" class="w-5 h-5 transition-transform group-open:rotate-90"></i></div></summary>
+                 <div class="p-4 border-t border-gray-100 dark:border-gray-800 grid grid-cols-1 md:grid-cols-2 gap-x-6">
+                    <div>
+                        <h4 class="font-semibold text-base border-b-2 border-cyan-500 pb-1 mb-2">${_('notes_chapters')}</h4>
+                        ${renderChapterList(subject.chapters.notes, 'notes')}
+                        <button class="add-chapter-btn w-full flex items-center justify-center p-2 text-sm font-semibold text-primary dark:text-sky-300 bg-sky-100 dark:bg-sky-900/50 rounded-lg hover:bg-sky-200 dark:hover:bg-sky-900" data-subject-id="${subject.id}" data-source-type="notes"><i data-lucide="plus" class="w-4 h-4 mr-2"></i>${_('add_chapter')}</button>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold text-base border-b-2 border-violet-500 pb-1 mb-2">${_('book_chapters')}</h4>
+                         ${renderChapterList(subject.chapters.book, 'book')}
+                         <button class="add-chapter-btn w-full flex items-center justify-center p-2 text-sm font-semibold text-violet-600 dark:text-violet-300 bg-violet-100 dark:bg-violet-900/50 rounded-lg hover:bg-violet-200 dark:hover:bg-violet-900" data-subject-id="${subject.id}" data-source-type="book"><i data-lucide="plus" class="w-4 h-4 mr-2"></i>${_('add_chapter')}</button>
+                    </div>
+                 </div></details>`;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        const renderImportExportPage = () => {
+             lucide.createIcons();
+        };
+        
+        const renderCalendarPage = (monthOffset = 0) => {
+             const container = document.getElementById('calendar-view');
+             const today = new Date();
+             const date = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
+             const month = date.getMonth(), year = date.getFullYear();
+             const firstDay = new Date(year, month, 1).getDay();
+             const daysInMonth = new Date(year, month + 1, 0).getDate();
+             const locale = data.settings.language === 'hi' ? 'hi-IN' : 'en-US';
+             const events = {};
+             data.subjects.forEach(s => {
+                 [...s.chapters.notes, ...s.chapters.book].forEach(c => { if (c.dateCompleted) { if (!events[c.dateCompleted]) events[c.dateCompleted] = []; events[c.dateCompleted].push({type: 'completed'}); } });
+             });
+             let html = `<div class="flex items-center justify-between mb-4"><button id="prev-month" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"><i data-lucide="chevron-left"></i></button><h3 class="font-bold text-lg">${date.toLocaleString(locale, { month: 'long' })} ${year}</h3><button id="next-month" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"><i data-lucide="chevron-right"></i></button></div><div class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-text-muted-light dark:text-text-muted-dark mb-2">${[...Array(7).keys()].map(i => `<div>${new Date(2024,0,i).toLocaleString(locale, {weekday: 'short'})}</div>`).join('')}</div><div class="grid grid-cols-7 gap-1">`;
+             for(let i=0; i < firstDay; i++) html += `<div></div>`;
+             for(let day=1; day <= daysInMonth; day++) {
+                const fullDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const isToday = today.toISOString().split('T')[0] === fullDate;
+                let dotHtml = '';
+                if (events[fullDate]) { dotHtml += `<div class="w-1.5 h-1.5 bg-green-500 rounded-full"></div>`; }
+                html += `<div class="h-12 flex flex-col items-center justify-center rounded-lg ${isToday ? 'bg-primary text-white font-bold' : 'bg-gray-50 dark:bg-gray-800/50'} relative text-sm"><span>${day}</span><div class="absolute bottom-1.5 flex gap-1">${dotHtml}</div></div>`;
+             }
+             html += `</div>`;
+             container.innerHTML = html;
+             lucide.createIcons();
+             container.querySelector('#prev-month')?.addEventListener('click', () => renderCalendarPage(monthOffset - 1));
+             container.querySelector('#next-month')?.addEventListener('click', () => renderCalendarPage(monthOffset + 1));
+        };
+        
+        const renderActivityPage = () => {
+            const container = document.getElementById('activity-log-container');
+            if (!data.activityLog || data.activityLog.length === 0) {
+                container.innerHTML = `<div class="text-center p-8 bg-card-light dark:bg-card-dark rounded-xl"><i data-lucide="archive" class="w-12 h-12 mx-auto text-text-muted-light dark:text-text-muted-dark mb-4"></i><h3 class="font-bold">${_('no_activity_yet')}</h3><p class="text-sm text-text-muted-light dark:text-text-muted-dark">${_('start_studying_prompt')}</p></div>`;
+                lucide.createIcons(); return;
+            }
+            container.innerHTML = data.activityLog.map(log => {
+                const logDate = new Date(log.timestamp);
+                const timeAgo = Math.round((new Date() - logDate) / (1000 * 60));
+                let timeText = '';
+                if (timeAgo < 1) timeText = 'Just now';
+                else if (timeAgo < 60) timeText = `${timeAgo} min ago`;
+                else if (timeAgo < 1440) timeText = `${Math.floor(timeAgo/60)} hours ago`;
+                else timeText = logDate.toLocaleDateString(data.settings.language === 'hi' ? 'hi-IN' : 'en-GB');
+                return `<div class="flex items-start gap-4 p-4 bg-card-light dark:bg-card-dark rounded-xl"><div class="flex-shrink-0 w-8 h-8 rounded-full bg-sky-100 dark:bg-sky-900/50 flex items-center justify-center"><i data-lucide="${log.icon}" class="w-5 h-5 text-primary"></i></div><div class="flex-grow"><p>${log.description}</p><p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">${timeText}</p></div></div>`;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        const renderReportPage = () => {
+            const container = document.getElementById('report-content-container');
+            const allChapters = data.subjects.flatMap(s => [...s.chapters.notes, ...s.chapters.book]);
+            const completedChapters = allChapters.filter(c => c.status === 'Completed');
+            const totalCompleted = completedChapters.length;
+            const totalChapters = allChapters.length;
+            const overallProgress = totalChapters > 0 ? Math.round((totalCompleted / totalChapters) * 100) : 0;
+            const locale = data.settings.language === 'hi' ? 'hi-IN' : 'en-GB';
+
+            const subjectBreakdownHtml = data.subjects.map(subject => {
+                const sChapters = [...subject.chapters.notes, ...subject.chapters.book];
+                if (sChapters.length === 0) return '';
+                const sCompleted = sChapters.filter(c => c.status === 'Completed').length;
+                const sTotal = sChapters.length;
+                const sProgress = sTotal > 0 ? Math.round((sCompleted / sTotal) * 100) : 0;
+                return `
+                    <tr>
+                        <td class="py-2 px-4 border-b border-gray-200 dark:border-gray-700 font-semibold">${_(subject.id)}</td>
+                        <td class="py-2 px-4 border-b border-gray-200 dark:border-gray-700 text-center">${sTotal}</td>
+                        <td class="py-2 px-4 border-b border-gray-200 dark:border-gray-700 text-center">${sCompleted}</td>
+                        <td class="py-2 px-4 border-b border-gray-200 dark:border-gray-700">
+                            <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
+                                <div class="bg-primary h-2.5 rounded-full" style="width: ${sProgress}%"></div>
+                            </div>
+                        </td>
+                         <td class="py-2 px-4 border-b border-gray-200 dark:border-gray-700 text-center font-bold">${sProgress}%</td>
+                    </tr>
+                `;
+            }).join('');
+            
+            const activityLogHtml = data.activityLog.length > 0 ? data.activityLog.slice(0, 10).map(log => {
+                 const logDate = new Date(log.timestamp);
+                 return `<li class="flex items-center gap-3"><i data-lucide="${log.icon}" class="w-4 h-4 text-primary"></i><span>${log.description}</span><span class="ml-auto text-xs text-text-muted-light dark:text-text-muted-dark">${logDate.toLocaleString(locale)}</span></li>`
+            }).join('') : `<p class="text-text-muted-light dark:text-text-muted-dark text-center">${_('no_activity_log_report')}</p>`;
+            
+            const reportHtml = `
+            <div class="p-6 bg-card-light dark:bg-card-dark rounded-xl shadow-sm" id="report-to-print">
+                <div class="text-center mb-6">
+                    <h3 class="text-2xl font-bold">${_('study_report')}</h3>
+                    <p class="text-text-muted-light dark:text-text-muted-dark">${data.settings.studentName || 'Student'} - ${new Date().toLocaleDateString(locale)}</p>
+                </div>
+
+                <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
+                    <h4 class="font-bold text-lg mb-3" data-translate="overall_summary">${_('overall_summary')}</h4>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                        <div><p class="text-sm text-text-muted-light dark:text-text-muted-dark">${_('total_subjects')}</p><p class="text-2xl font-bold">${data.subjects.length}</p></div>
+                        <div><p class="text-sm text-text-muted-light dark:text-text-muted-dark">${_('total_chapters')}</p><p class="text-2xl font-bold">${totalChapters}</p></div>
+                        <div><p class="text-sm text-text-muted-light dark:text-text-muted-dark">${_('chapters_completed')}</p><p class="text-2xl font-bold text-green-500">${totalCompleted}</p></div>
+                        <div><p class="text-sm text-text-muted-light dark:text-text-muted-dark">${_('progress')}</p><p class="text-2xl font-bold text-primary">${overallProgress}%</p></div>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <h4 class="font-bold text-lg mb-3" data-translate="subject_breakdown">${_('subject_breakdown')}</h4>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead>
+                                <tr class="bg-gray-50 dark:bg-gray-800/50">
+                                    <th class="py-2 px-4 text-left font-semibold">${_('subjects')}</th>
+                                    <th class="py-2 px-4 font-semibold">${_('total_chapters')}</th>
+                                    <th class="py-2 px-4 font-semibold">${_('completed')}</th>
+                                    <th class="py-2 px-4 font-semibold w-1/4">${_('progress')}</th>
+                                    <th class="py-2 px-4 font-semibold">%</th>
+                                </tr>
+                            </thead>
+                            <tbody>${subjectBreakdownHtml}</tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                 <div>
+                    <h4 class="font-bold text-lg mb-3" data-translate="recent_activity">${_('recent_activity')}</h4>
+                    <ul class="space-y-3">${activityLogHtml}</ul>
+                </div>
+            </div>
+            `;
+            container.innerHTML = reportHtml;
+            lucide.createIcons();
+        };
+        
+        const renderAnalyticsPage = () => {
+            Object.values(allCharts).forEach(chart => { if (chart && typeof chart.destroy === 'function') chart.destroy(); });
+            allCharts = {};
+            const isDark = data.settings.theme === 'dark';
+            const gridColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)';
+            const textColor = isDark ? '#e5e7eb' : '#111827';
+            Chart.defaults.color = textColor;
+            const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary');
+            const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+
+            const allChapters = data.subjects.flatMap(s => [...s.chapters.notes, ...s.chapters.book]);
+            const completedChapters = allChapters.filter(c => c.status === 'Completed');
+            const totalCompleted = completedChapters.length;
+            const daysStudied = new Set(data.gamification.completedHistory).size;
+            const avgPerDay = daysStudied > 0 ? (totalCompleted / daysStudied).toFixed(1) : '0.0';
+            const productivityByDay = Array(7).fill(0);
+            const locale = data.settings.language === 'hi' ? 'hi-IN' : 'en-US';
+            const dayNames = [...Array(7).keys()].map(i => new Date(2024,0,i).toLocaleString(locale, {weekday: 'short'}));
+            data.gamification.completedHistory?.forEach(dateString => { productivityByDay[new Date(dateString).getDay()]++; });
+            const maxCompletions = Math.max(...productivityByDay);
+            const bestDay = maxCompletions > 0 ? dayNames[productivityByDay.indexOf(maxCompletions)] : '-';
+            const subjectProgressData = data.subjects.map(s => {
+                const sChapters = [...s.chapters.notes, ...s.chapters.book];
+                return { id: s.id, completed: sChapters.filter(c => c.status === 'Completed').length };
+            });
+            subjectProgressData.sort((a,b) => b.completed - a.completed);
+            const topSubject = subjectProgressData[0] && subjectProgressData[0].completed > 0 ? _(subjectProgressData[0].id) : '-';
+            document.getElementById('metric-total-completed').textContent = totalCompleted;
+            document.getElementById('metric-avg-per-day').textContent = avgPerDay;
+            document.getElementById('metric-best-day').textContent = bestDay;
+            document.getElementById('metric-top-subject').textContent = topSubject.split(' ')[0];
+            const statusCounts = allChapters.reduce((acc, c) => { acc[c.status] = (acc[c.status] || 0) + 1; return acc; }, { 'Completed': 0, 'In Progress': 0, 'Not Started': 0 });
+            allCharts['chapter-status-chart'] = new Chart(document.getElementById('chapter-status-chart'), { type: 'pie', data: { labels: Object.keys(statusCounts).map(s => _(s.toLowerCase().replace(' ','_'))), datasets: [{ data: Object.values(statusCounts), backgroundColor: ['#10b981', '#f59e0b', '#6b7280'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } } } });
+            allCharts['weekly-productivity-chart'] = new Chart(document.getElementById('weekly-productivity-chart'), { type: 'radar', data: { labels: dayNames, datasets: [{ label: _('completed_chapters_chart'), data: productivityByDay, backgroundColor: 'rgba(139, 92, 246, 0.2)', borderColor: accentColor, pointBackgroundColor: accentColor }] }, options: { responsive: true, maintainAspectRatio: false, scales: { r: { grid: { color: gridColor }, pointLabels: { color: textColor }, angleLines: { color: gridColor }, ticks: { backdropColor: isDark ? '#1e293b' : '#ffffff', color: textColor, stepSize: 1 } } }, plugins: { legend: { display: false } } } });
+            const subjectLabels = data.subjects.map(s => _(s.id));
+            const subjectDataForChart = data.subjects.map(s => {
+                const sChapters = [...s.chapters.notes, ...s.chapters.book];
+                return sChapters.length > 0 ? Math.round(sChapters.filter(c => c.status === 'Completed').length / sChapters.length * 100) : 0
+            });
+            allCharts['subject-progress-chart'] = new Chart(document.getElementById('subject-progress-chart'), { type: 'bar', data: { labels: subjectLabels, datasets: [{ label: '% ' + _('completed'), data: subjectDataForChart, backgroundColor: primaryColor, borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100, grid: { color: gridColor }, ticks: { color: textColor } }, x: { grid: { display: false }, ticks: { color: textColor } } }, plugins: { legend: { display: false } } } });
+        };
+        
+        // MODIFICATION: Settings page now renders separate columns for notes/books
+        const renderSettingsPage = () => {
+            document.getElementById('student-name-input').value = data.settings.studentName || '';
+            document.getElementById('deadline-date').value = data.settings.deadline;
+            document.getElementById('language-select').value = data.settings.language;
+            document.getElementById('bg-color-start').value = data.settings.customThemeColors.start || '#cffafe';
+            document.getElementById('bg-color-end').value = data.settings.customThemeColors.end || '#e0e7ff';
+            document.querySelector(`input[name="plan-mode"][value="${data.settings.planMode}"]`).checked = true;
+            
+            const manualSelector = document.getElementById('manual-subject-selector');
+            const manualList = document.getElementById('manual-subject-list');
+            const weeklyContainer = document.getElementById('weekly-plan-container');
+            const weeklySelector = document.getElementById('weekly-subject-selector');
+
+            const createCheckbox = (subject, sourceType, type, dayIndex = null) => {
+                const value = `${subject.id}:${sourceType}`;
+                const isChecked = (type === 'manual')
+                    ? data.settings.manualSubjects.includes(value)
+                    : data.settings.weeklyPlan[dayIndex]?.includes(value);
+                
+                return `<label class="flex items-center gap-2 p-1.5 bg-gray-100 dark:bg-gray-800 rounded-md cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700">
+                    <input type="checkbox" class="form-checkbox text-primary ${type}-subject-checkbox" value="${value}" ${dayIndex !== null ? `data-day="${dayIndex}"` : ''} ${isChecked ? 'checked' : ''}> 
+                    ${_(subject.id)}
+                </label>`;
+            };
+
+            const generateCheckboxesForSource = (sourceType, type, dayIndex = null) => {
+                return data.subjects.map(subject => createCheckbox(subject, sourceType, type, dayIndex)).join('');
+            };
+
+            manualList.innerHTML = `
+                <div>
+                    <h5 class="font-bold text-cyan-700 dark:text-cyan-300 mb-2">${_('source_notes')}</h5>
+                    <div class="flex flex-col gap-1.5">${generateCheckboxesForSource('notes', 'manual')}</div>
+                </div>
+                <div>
+                    <h5 class="font-bold text-violet-700 dark:text-violet-300 mb-2">${_('source_book')}</h5>
+                    <div class="flex flex-col gap-1.5">${generateCheckboxesForSource('book', 'manual')}</div>
+                </div>
+            `;
+            
+            const days = data.settings.language === 'hi' ? ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            weeklySelector.innerHTML = days.map((day, index) => 
+                `<div class="space-y-2 p-2 rounded-lg bg-gray-50 dark:bg-gray-800/50">
+                    <h4 class="font-bold text-center border-b pb-1 border-gray-200 dark:border-gray-700">${day}</h4>
+                    <div class="grid grid-cols-2 gap-2 text-sm">
+                        <div><h5 class="font-semibold text-cyan-700 dark:text-cyan-300 text-xs mb-1">${_('source_notes')}</h5><div class="flex flex-col gap-1">${generateCheckboxesForSource('notes', 'weekly', index)}</div></div>
+                        <div><h5 class="font-semibold text-violet-700 dark:text-violet-300 text-xs mb-1">${_('source_book')}</h5><div class="flex flex-col gap-1">${generateCheckboxesForSource('book', 'weekly', index)}</div></div>
+                    </div>
+                </div>`
+            ).join('');
+
+            manualSelector.classList.toggle('hidden', data.settings.planMode !== 'manual');
+            weeklyContainer.classList.toggle('hidden', data.settings.planMode !== 'weekly');
+        };
+
+        const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-700 dark:text-green-300', 'In Progress': 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-300' }[status] || 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-300');
+        const showModal = (id) => document.getElementById(id).classList.replace('hidden', 'flex');
+        const hideModal = (id) => document.getElementById(id).classList.replace('flex', 'hidden');
+
+        const showChapterModal = (subjectId, chapterId, sourceType) => {
+            const chapter = getChapterByIds(subjectId, chapterId, sourceType); if (!chapter) return;
+            document.getElementById('chapter-modal-title').textContent = chapter.name;
+            const statusSelect = document.getElementById('chapter-status-select');
+            statusSelect.value = chapter.status;
+            statusSelect.dataset.subjectId = subjectId;
+            statusSelect.dataset.chapterId = chapterId;
+            statusSelect.dataset.sourceType = sourceType;
+            statusSelect.innerHTML = `<option value="Not Started">${_('not_started')}</option><option value="In Progress">${_('in_progress')}</option><option value="Completed">${_('completed')}</option>`;
+            showModal('chapter-modal');
+        };
+        
+        const showAddChapterModal = (subjectId, sourceType) => { 
+            document.getElementById('add-chapter-subject-id').value = subjectId;
+            document.getElementById('add-chapter-source-type').value = sourceType;
+            document.getElementById('add-chapter-form').reset(); 
+            showModal('add-chapter-modal'); 
+        };
+        const showConfirmationModal = (title, message, onConfirm) => {
+            document.getElementById('confirmation-title').textContent = title;
+            document.getElementById('confirmation-message').textContent = message;
+            showModal('confirmation-modal');
+            const confirmBtn = document.getElementById('confirm-action');
+            const newConfirmBtn = confirmBtn.cloneNode(true); 
+            newConfirmBtn.innerText = _('confirm');
+            confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+            newConfirmBtn.onclick = () => { onConfirm(); hideModal('confirmation-modal'); };
+        };
+
+        const addNewChapter = (subjectId, chapterName, sourceType) => {
+            const subject = getSubjectById(subjectId);
+            if (!subject || !chapterName.trim()) return;
+            const newChapter = { id: `ch-${Date.now()}`, name: chapterName.trim(), status: 'Not Started', dateAdded: new Date().toISOString().split('T')[0], revisions: [] };
+            subject.chapters[sourceType].push(newChapter);
+            logActivity('plus-circle', `Chapter added to ${sourceType}: "${chapterName.trim()}"`);
+            saveData();
+            renderSubjectsPage();
+            renderHomePage();
+            hideModal('add-chapter-modal');
+            checkGamification('chapter_added');
+        };
+        
+        const updateChapterStatus = (subjectId, chapterId, sourceType, newStatus, isUndo = false) => {
+            const chapter = getChapterByIds(subjectId, chapterId, sourceType);
+            if (!chapter || chapter.status === newStatus) return;
+            const oldStatus = chapter.status;
+            
+            if (!isUndo && newStatus === 'Completed') {
+                lastAction = { type: 'complete', subjectId, chapterId, sourceType, oldStatus };
+                showUndoToast(_('chapter_completed_msg'), () => {
+                    const listItem = document.querySelector(`li [data-chapter-id="${chapterId}"]`)?.closest('li');
+                    if (listItem) listItem.classList.remove('completed');
+                    updateChapterStatus(subjectId, chapterId, sourceType, oldStatus, true);
+                    // MODIFICATION: If undone, remove from today's completed list
+                    const subjectSourcePair = `${subjectId}:${sourceType}`;
+                    const todayStr = new Date().toISOString().split('T')[0];
+                    if(data.dailyPlan[todayStr] && data.dailyPlan[todayStr].completedSubjects) {
+                        data.dailyPlan[todayStr].completedSubjects = data.dailyPlan[todayStr].completedSubjects.filter(s => s !== subjectSourcePair);
+                        saveData();
+                        renderHomePage();
+                    }
+                });
+            }
+
+            chapter.status = newStatus;
+            if (newStatus === 'Completed') {
+                chapter.dateCompleted = new Date().toISOString().split('T')[0];
+                data.missedChapters = data.missedChapters.filter(c => c.chapterId !== chapterId);
+                if (!data.gamification.completedHistory) data.gamification.completedHistory = [];
+                if (!data.gamification.completedHistory.includes(chapter.dateCompleted)) { data.gamification.completedHistory.push(chapter.dateCompleted); }
+                logActivity('check-circle-2', `Chapter completed: "${chapter.name}"`);
+                scheduleRevisions(chapter);
+                checkGamification('chapter_completed', { subjectId, sourceType });
+            } else {
+                 if(oldStatus === 'Completed' && chapter.dateCompleted) {
+                     data.gamification.completedHistory = data.gamification.completedHistory.filter(d => d !== chapter.dateCompleted);
+                     chapter.revisions = [];
+                     logActivity('x-circle', `Status changed: "${chapter.name}"`);
+                 }
+                chapter.dateCompleted = null;
+            }
+            saveData();
+            updateAllUI();
+        };
+        
+        const updateRevisionStatus = (subjectId, chapterId, sourceType, revisionDate, isComplete) => {
+            const chapter = getChapterByIds(subjectId, chapterId, sourceType);
+            const revision = chapter?.revisions.find(r => r.date === revisionDate);
+            if (revision) {
+                revision.status = isComplete ? 'Done' : 'Pending';
+                logActivity('repeat', `Revision for "${chapter.name}" marked as ${revision.status}.`);
+                saveData();
+                renderHomePage();
+            }
+        };
+
+        const saveChapterDetails = (subjectId, chapterId, sourceType) => {
+             const newStatus = document.getElementById('chapter-status-select').value;
+             updateChapterStatus(subjectId, chapterId, sourceType, newStatus);
+             hideModal('chapter-modal');
+        };
+        
+        const confirmDeleteChapter = (subjectId, chapterId, sourceType) => {
+            showConfirmationModal(_('delete_chapter')+'?', _('action_cannot_be_undone'), () => {
+                const subject = getSubjectById(subjectId);
+                const chapter = getChapterByIds(subjectId, chapterId, sourceType);
+                if (subject && chapter) {
+                    subject.chapters[sourceType] = subject.chapters[sourceType].filter(c => c.id !== chapterId);
+                    logActivity('trash-2', `Chapter deleted: "${chapter.name}"`);
+                    saveData();
+                    updateAllUI();
+                    hideModal('chapter-modal');
+                }
+            });
+        };
+        
+        const scheduleRevisions = (chapter) => {
+            const revisionDays = [7, 14, 28];
+            const today = new Date();
+            chapter.revisions = revisionDays.map(days => {
+                const revisionDate = new Date(today);
+                revisionDate.setDate(today.getDate() + days);
+                return { date: revisionDate.toISOString().split('T')[0], status: 'Pending' };
+            });
+        };
+
+        const resetApp = () => showConfirmationModal(_('reset_app')+'?', _('reset_all_data'), () => { localStorage.removeItem(DB_KEY); window.location.reload(); });
+        
+        const exportData = () => { 
+            const a = document.createElement('a'); 
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); 
+            a.download = `study_tracker_backup_${new Date().toISOString().split('T')[0]}.json`; 
+            a.click(); 
+            URL.revokeObjectURL(a.href); 
+        };
+
+        const exportAllChapters = (sourceType) => {
+            const dataToExport = {};
+            let chapterCount = 0;
+            data.subjects.forEach(subject => {
+                const chapters = subject.chapters[sourceType];
+                if (chapters && chapters.length > 0) {
+                    dataToExport[subject.id] = chapters.map(c => ({ name: c.name }));
+                    chapterCount += chapters.length;
+                }
+            });
+
+            if (chapterCount === 0) {
+                alert(`No ${sourceType} chapters to export.`);
+                return;
+            }
+
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(dataToExport, null, 2)], { type: 'application/json' }));
+            a.download = `all_${sourceType}_chapters_backup.json`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+        };
+        
+        const importAllChapters = (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const { sourceType } = event.target.dataset;
+            if (!sourceType) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    if (typeof importedData === 'object' && importedData !== null && !Array.isArray(importedData)) {
+                        let chaptersAddedCount = 0;
+                        for (const subjectId in importedData) {
+                            const subject = getSubjectById(subjectId);
+                            const chaptersToImport = importedData[subjectId];
+                            
+                            if (subject && Array.isArray(chaptersToImport)) {
+                                chaptersToImport.forEach(chap => {
+                                    if (chap && typeof chap.name === 'string' && chap.name.trim() !== '') {
+                                        const newChapter = { 
+                                            id: `ch-${Date.now()}-${Math.random()}`, 
+                                            name: chap.name.trim(), 
+                                            status: 'Not Started', 
+                                            dateAdded: new Date().toISOString().split('T')[0], 
+                                            revisions: [] 
+                                        };
+                                        if (!subject.chapters[sourceType].some(existing => existing.name === newChapter.name)) {
+                                            subject.chapters[sourceType].push(newChapter);
+                                            chaptersAddedCount++;
+                                        }
+                                    }
+                                });
+                            }
+                        }
+                        
+                        if (chaptersAddedCount > 0) {
+                            saveData();
+                            logActivity('upload', `Imported ${chaptersAddedCount} chapters from file for ${sourceType}.`);
+                            alert(`${chaptersAddedCount} chapters imported successfully!`);
+                            renderSubjectsPage();
+                        } else {
+                            alert('No valid new chapters found in the file for the existing subjects. The chapters might already exist or the subject IDs in the file are incorrect.');
+                        }
+                    } else { 
+                        alert('Invalid file format. The file should be a JSON object mapping subject IDs to chapter lists. Example: {"physics": [{"name": "Chapter 1"}]}'); 
+                    }
+                } catch (error) { 
+                    alert('Error reading or parsing file. Ensure it is a valid JSON file.'); 
+                    console.error(error);
+                } finally {
+                     event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        };
+
+        const BADGES = { 'first_step': { name: 'first_step', description: 'first_step_desc', icon: 'flag', color: 'text-green-500'}, 'first_completion': { name: 'winner', description: 'first_completion_desc', icon: 'check-circle-2', color: 'text-blue-500' }, 'ten_completed': { name: 'scholar', description: 'ten_completed_desc', icon: 'award', color: 'text-amber-500' }, 'subject_master': { name: 'subject_master', description: 'subject_master_desc', icon: 'graduation-cap', color: 'text-purple-500' }, };
+        
+        const unlockBadge = (badgeId) => {
+            if (!data.gamification.badges.includes(badgeId)) {
+                data.gamification.badges.push(badgeId);
+                const badge = BADGES[badgeId];
+                if (badge) {
+                    document.getElementById('badge-name').textContent = _(badge.name);
+                    document.getElementById('badge-description').textContent = _(badge.description);
+                    logActivity('award', `${_('achievement_unlocked')}: "${_(badge.name)}"`);
+                    showModal('badge-modal');
+                    saveData(); renderBadges();
+                }
+            }
+        };
+        
+        const checkGamification = (trigger, context = {}) => {
+            const allChapters = data.subjects.flatMap(s => [...s.chapters.notes, ...s.chapters.book]);
+            const completedChapters = allChapters.filter(c => c.status === 'Completed');
+            if(trigger === 'chapter_added' && allChapters.length === 1) unlockBadge('first_step');
+            if(trigger === 'chapter_completed') {
+                if (completedChapters.length === 1) unlockBadge('first_completion');
+                if (completedChapters.length === 10) unlockBadge('ten_completed');
+                const subject = getSubjectById(context.subjectId);
+                if (subject) {
+                    const allSubjectChapters = [...subject.chapters.notes, ...subject.chapters.book];
+                    if (allSubjectChapters.length > 0 && allSubjectChapters.every(c => c.status === 'Completed')) { unlockBadge('subject_master'); }
+                }
+            }
+        };
+
+        function addEventListeners() {
+            navBtns.forEach(btn => btn.addEventListener('click', () => navigateTo(btn.dataset.page)));
+            themeToggleBtns.forEach(btn => btn.addEventListener('click', toggleTheme));
+            sidebarToggleBtn.addEventListener('click', toggleSidebar);
+            document.getElementById('search-input').addEventListener('input', renderSubjectsPage);
+            document.getElementById('language-select').addEventListener('change', (e) => { data.settings.language = e.target.value; saveData(); applyTranslations(); });
+            document.getElementById('student-name-input')?.addEventListener('input', (e) => {
+                data.settings.studentName = e.target.value;
+                saveData();
+                renderHomePage();
+            });
+
+            // MODIFICATION: Mobile sidebar event listeners
+            mobileMenuBtn.addEventListener('click', openMobileSidebar);
+            mobileSidebarBackdrop.addEventListener('click', closeMobileSidebar);
+            mobileSidebarCloseBtn.addEventListener('click', closeMobileSidebar);
+            
+            document.getElementById('subjects-list-container').addEventListener('click', e => { 
+                const addBtn = e.target.closest('.add-chapter-btn');
+                const chapterItem = e.target.closest('.chapter-item');
+                if (addBtn) { showAddChapterModal(addBtn.dataset.subjectId, addBtn.dataset.sourceType); } 
+                else if (chapterItem) { showChapterModal(chapterItem.dataset.subjectId, chapterItem.dataset.chapterId, chapterItem.dataset.sourceType); }
+            });
+
+            document.getElementById('todays-plan-container').addEventListener('click', e => {
+                const postponeBtn = e.target.closest('.postpone-btn');
+                const skipBtn = e.target.closest('.skip-btn');
+                if (postponeBtn) {
+                    e.preventDefault();
+                    postponeChapter(postponeBtn.dataset.subjectId, postponeBtn.dataset.chapterId, postponeBtn.dataset.sourceType);
+                }
+                if (skipBtn) {
+                    e.preventDefault();
+                    skipChapter(skipBtn.dataset.subjectId, skipBtn.dataset.chapterId, skipBtn.dataset.sourceType);
+                }
+            });
+
+            document.getElementById('todays-plan-container').addEventListener('change', (e) => { 
+                 const listItem = e.target.closest('.task-list-item');
+                if (e.target.classList.contains('task-checkbox')) {
+                    if (e.target.checked) {
+                        if(listItem) listItem.classList.add('completed');
+                        // MODIFICATION: Use timeout for animation, then mark subject done and update status
+                        setTimeout(() => {
+                            const subjectSourcePair = e.target.dataset.subjectSourcePair;
+                            if(subjectSourcePair) markSubjectAsDoneForToday(subjectSourcePair);
+                            updateChapterStatus(e.target.dataset.subjectId, e.target.dataset.chapterId, e.target.dataset.sourceType, 'Completed');
+                        }, 500);
+                    }
+                }
+                if (e.target.classList.contains('revision-checkbox')) {
+                     if (e.target.checked) {
+                        if(listItem) listItem.classList.add('completed');
+                        setTimeout(() => {
+                            updateRevisionStatus(e.target.dataset.subjectId, e.target.dataset.chapterId, e.target.dataset.sourceType, e.target.dataset.revisionDate, true);
+                        }, 500);
+                    }
+                }
+            });
+
+            document.getElementById('page-report').addEventListener('click', e => {
+                const downloadBtn = e.target.closest('#download-report-btn');
+                if (downloadBtn) {
+                    const { jsPDF } = window.jspdf;
+                    const reportContent = document.getElementById('report-to-print');
+                    const studentName = data.settings.studentName || 'Student';
+                    
+                    const originalText = downloadBtn.innerHTML;
+                    downloadBtn.innerHTML = 'Generating...';
+                    downloadBtn.disabled = true;
+
+                    html2canvas(reportContent, { scale: 2, useCORS: true, backgroundColor: data.settings.theme === 'dark' ? '#1e293b' : '#ffffff' }).then(canvas => {
+                        const imgData = canvas.toDataURL('image/png');
+                        const pdf = new jsPDF('p', 'mm', 'a4');
+                        const pdfWidth = pdf.internal.pageSize.getWidth();
+                        const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+                        
+                        pdf.addImage(imgData, 'PNG', 10, 10, pdfWidth-20, pdfHeight > 277 ? 277 : pdfHeight-20);
+                        
+                        pdf.save(`Study_Report_${studentName.replace(/\s/g, '_')}.pdf`);
+                        downloadBtn.innerHTML = originalText;
+                        downloadBtn.disabled = false;
+                    }).catch(err => {
+                        console.error("Error generating PDF:", err);
+                        alert("Could not generate PDF. See console for details.");
+                        downloadBtn.innerHTML = originalText;
+                        downloadBtn.disabled = false;
+                    });
+                }
+            });
+
+            document.getElementById('add-chapter-form').addEventListener('submit', e => { e.preventDefault(); addNewChapter(document.getElementById('add-chapter-subject-id').value, document.getElementById('new-chapter-name').value, document.getElementById('add-chapter-source-type').value); });
+            document.getElementById('close-add-chapter-modal').addEventListener('click', () => hideModal('add-chapter-modal'));
+            document.getElementById('confirm-cancel').addEventListener('click', () => hideModal('confirmation-modal'));
+            document.getElementById('close-badge-modal').addEventListener('click', () => hideModal('badge-modal'));
+            document.getElementById('close-badge-modal-x').addEventListener('click', () => hideModal('badge-modal'));
+            document.getElementById('deadline-date').addEventListener('change', (e) => { data.settings.deadline = e.target.value; saveData(); renderOverallProgress(); });
+            
+            document.getElementById('export-full-data-btn').addEventListener('click', exportData);
+
+            document.getElementById('reset-app-btn').addEventListener('click', resetApp);
+            document.getElementById('close-chapter-modal').addEventListener('click', () => hideModal('chapter-modal'));
+            document.getElementById('save-chapter-details-btn').addEventListener('click', () => {
+                const { subjectId, chapterId, sourceType } = document.getElementById('chapter-status-select').dataset;
+                if(subjectId && chapterId) saveChapterDetails(subjectId, chapterId, sourceType);
+            });
+            document.getElementById('delete-chapter-details-btn').addEventListener('click', () => {
+                const { subjectId, chapterId, sourceType } = document.getElementById('chapter-status-select').dataset;
+                if(subjectId && chapterId) confirmDeleteChapter(subjectId, chapterId, sourceType);
+            });
+
+            const importFileInput = document.getElementById('import-all-chapters-input');
+            document.getElementById('import-all-notes-btn').addEventListener('click', () => {
+                importFileInput.dataset.sourceType = 'notes';
+                importFileInput.click();
+            });
+            document.getElementById('import-all-books-btn').addEventListener('click', () => {
+                importFileInput.dataset.sourceType = 'book';
+                importFileInput.click();
+            });
+            document.getElementById('export-all-notes-btn').addEventListener('click', () => exportAllChapters('notes'));
+            document.getElementById('export-all-books-btn').addEventListener('click', () => exportAllChapters('book'));
+            importFileInput.addEventListener('change', importAllChapters);
+            
+            // MODIFICATION: Event listeners for new theme customization
+            document.getElementById('bg-color-start').addEventListener('input', (e) => {
+                data.settings.customThemeColors.start = e.target.value;
+                saveData();
+                applyCustomTheme();
+            });
+            document.getElementById('bg-color-end').addEventListener('input', (e) => {
+                data.settings.customThemeColors.end = e.target.value;
+                saveData();
+                applyCustomTheme();
+            });
+            document.getElementById('reset-theme-btn').addEventListener('click', () => {
+                data.settings.customThemeColors = { start: null, end: null };
+                saveData();
+                applyCustomTheme();
+                renderSettingsPage(); // To reset picker colors
+            });
+
+            document.getElementById('page-settings').addEventListener('change', e => {
+                if (e.target.name === 'plan-mode') { 
+                    data.settings.planMode = e.target.value; 
+                    delete data.dailyPlan[new Date().toISOString().split('T')[0]]; 
+                    saveData(); 
+                    renderSettingsPage(); 
+                    renderHomePage(); 
+                }
+                if (e.target.classList.contains('manual-subject-checkbox')) {
+                    data.settings.manualSubjects = Array.from(document.querySelectorAll('.manual-subject-checkbox:checked')).map(cb => cb.value);
+                    delete data.dailyPlan[new Date().toISOString().split('T')[0]];
+                    saveData(); 
+                    renderHomePage();
+                }
+            });
+
+            document.getElementById('save-weekly-plan')?.addEventListener('click', () => {
+                const newWeeklyPlan = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+                document.querySelectorAll('.weekly-subject-checkbox:checked').forEach(cb => {
+                    const day = cb.dataset.day;
+                    if (!newWeeklyPlan[day]) newWeeklyPlan[day] = [];
+                    newWeeklyPlan[day].push(cb.value);
+                });
+                data.settings.weeklyPlan = newWeeklyPlan;
+                data.dailyPlan = {}; 
+                saveData();
+                alert('Weekly plan saved!');
+                renderHomePage();
+            });
+        }
+
+        init();
+    });
+    </script>
+</body>
+</html>
